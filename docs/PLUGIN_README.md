@@ -28,27 +28,16 @@ https://github.com/t9ouclwa/astrbot_plugin_persona_agent
 
 ## 结构与数据流
 
-```mermaid
-flowchart LR
-    QQ[QQ 私聊与群聊] <--> Chat[聊天与回复编排]
-    Config[人格与功能配置] --> Chat
-    Memory[长期记忆] <--> Chat
-    Chat -->|话题与分享链接| Bili[B站浏览与视频分析]
-    Bili -->|视频经历| Recall[经历召回]
-    Bili --> Interest[兴趣与待查问题]
-    Interest --> Search[搜索与阅读]
-    Search --> Recall
-    Recall -->|相关时使用| Chat
-    Gate[模型调用入口<br/>权限与用量检查] <--> Chat
-    Gate <--> Model[用户配置的模型]
-```
+![Persona Agent 功能与记忆流程](assets/persona-agent-architecture.png)
 
-图中功能按开关启用；相关经历可召回，主动分享还需开启主动聊天。完整图另含情绪、日程、评论、通知回复、存储与控制台连接。
+[查看 PDF](assets/persona-agent-architecture.pdf) · [可编辑 SVG](assets/persona-agent-architecture.svg)
 
-**[完整结构图与模块说明](docs/PLUGIN_ARCHITECTURE.md)** · **[安装与配置详解](docs/PLUGIN_GUIDE.md)** · [模拟验证记录](docs/PLUGIN_VERIFICATION.json)
+图中功能按开关启用；相关经历可召回，主动分享还需开启主动聊天。详细模块与执行边界见下方说明。
+
+**[完整结构图与模块说明](PLUGIN_ARCHITECTURE.md)** · **[安装与配置详解](PLUGIN_GUIDE.md)** · [模拟验证记录](PLUGIN_VERIFICATION.json)
 
 公开仓库包含插件源码、配置向导、控制台、依赖声明、打包脚本和模拟测试。不附带 AstrBot 本体、QQ 接入端、模型服务或账号凭据。运行数据保存在当前 AstrBot 的 `data/plugin_data/astrbot_plugin_persona_agent/`。
 
 视频分析使用可获取的画面与字幕片段；评论提交成功不等于通知必然送达。费用按填写的模型价格统计，仅覆盖本插件管理的调用。其他边界见详细说明。
 
-AGPL-3.0-or-later；保留 B站底层 MIT 组件及其他[第三方署名](THIRD_PARTY_NOTICES.md)。
+AGPL-3.0-or-later；保留 B站底层 MIT 组件及其他[第三方署名](../THIRD_PARTY_NOTICES.md)。

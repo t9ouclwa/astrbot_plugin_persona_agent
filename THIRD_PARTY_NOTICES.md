@@ -13,3 +13,7 @@
 SurfCore 只作为导航流程的参考，没有将其整个项目作为内置插件打包。NapCat 等 QQ 接入端需要部署者自行安装、登录并连接；项目不包含其程序包、账号、登录态或现成连接配置。
 
 `docs/PORT_MANIFEST.json` 记录迁入前后源码摘要和新增文件摘要，便于追溯改编范围。源码本身包括此前逐步开发的主插件逻辑，已移除原实例标识、固定人设、日常安排、主题种子和模型绑定。公开第三方代码里的作者署名和许可证不会被去除。
+
+## 文档结构图
+
+结构图为本项目绘制，布局与检查流程使用 [FigGenie](https://github.com/Sleepy-Avacado/FigGenie-paper-diagram-skill)；未复制示例论文中的图形内容。SVG 和 PDF 内嵌字体子集：Noto Sans SC 使用 SIL OFL 1.1；本次实际嵌入的 Arimo 字体文件元数据标注 Apache-2.0。相应版权与许可证全文保存在 [字体说明](docs/assets/FONT-LICENSE.md)。

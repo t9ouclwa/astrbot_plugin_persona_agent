@@ -32,10 +32,12 @@ def materialize(check=False,root=ROOT):
 def package(output,root=ROOT):
     materialize(check=True,root=root)
     top={'main.py','metadata.yaml','_conf_schema.json','requirements.txt','README.md','LICENSE','THIRD_PARTY_NOTICES.md','.gitignore'}
-    documentation={'docs/PLUGIN_GUIDE.md','docs/PLUGIN_ARCHITECTURE.md','docs/PLUGIN_VERIFICATION.json'}
+    documentation={'docs/PLUGIN_GUIDE.md','docs/PLUGIN_ARCHITECTURE.md','docs/PLUGIN_VERIFICATION.json','docs/assets/FONT-LICENSE.md','docs/assets/persona-agent-architecture.png','docs/assets/persona-agent-architecture.svg','docs/assets/persona-agent-architecture.pdf'}
     files=[(name,data) for name,data in sources(root) if name in top or name in documentation or name.startswith(('agent_workbench/','views/','.astrbot-plugin/'))]
     readme=root/'docs/PLUGIN_README.md'
-    if readme.is_file():files=[(name,readme.read_bytes() if name=='README.md' else data) for name,data in files]
+    if readme.is_file():
+        text=readme.read_text().replace('](assets/','](docs/assets/').replace('](PLUGIN_','](docs/PLUGIN_').replace('](../THIRD_PARTY_NOTICES.md)','](THIRD_PARTY_NOTICES.md)')
+        files=[(name,text.encode() if name=='README.md' else data) for name,data in files]
     manifest={n:hashlib.sha256(b).hexdigest() for n,b in files}
     output=Path(output);output.parent.mkdir(parents=True,exist_ok=True)
     with zipfile.ZipFile(output,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as archive:
