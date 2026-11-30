@@ -3,7 +3,7 @@ from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens
 import asyncio
 from datetime import datetime, time as wall_time, timedelta
 import json
-import logging
+from astrbot.api import logger
 from pathlib import Path
 import secrets
 import sqlite3
@@ -13,7 +13,6 @@ ZONE = ZoneInfo('UTC')
 GROUP = ''
 BOT = ''
 COMMAND = ''
-LOG = logging.getLogger(__name__)
 
 def window(day):
     times=[wall_time.fromisoformat(setting('scheduled_command.'+key)) for key in ('start','end')]
@@ -198,13 +197,13 @@ class DailyTarotScheduler:
             receipt = await self.transport.send(guard)
             self.ledger.finish(row['day'], 'sent', receipt=receipt, now=self.clock())
             self.last_error = ''
-            LOG.info('[AgentTarot] daily command delivered; Beijing date=%s native receipt recorded', row['day'])
+            logger.info('[AgentTarot] daily command delivered; Beijing date=%s native receipt recorded', row['day'])
         except BaseException as exc:
             self.ledger.finish(row['day'], 'uncertain', error=type(exc).__name__)
             self.last_error = type(exc).__name__
             if isinstance(exc, asyncio.CancelledError):
                 raise
-            LOG.warning('[AgentTarot] send not confirmed; no automatic retry; Beijing date=%s', row['day'])
+            logger.warning('[AgentTarot] send not confirmed; no automatic retry; Beijing date=%s', row['day'])
         return 20
 
     def snapshot(self):
@@ -218,7 +217,7 @@ class DailyTarotScheduler:
         temp.replace(path)
 
     async def watch(self):
-        LOG.info('[AgentTarot] native scheduler started; configured local time window; no model calls')
+        logger.info('[AgentTarot] native scheduler started; configured local time window; no model calls')
         while not self.stopping:
             delay = 20
             try:
@@ -227,7 +226,7 @@ class DailyTarotScheduler:
                         await self.transport.prepare()
                         self.checked = self.clock()
                         self.last_error = ''
-                        LOG.info('[AgentTarot] native QQ account and target group verified (read-only)')
+                        logger.info('[AgentTarot] native QQ account and target group verified (read-only)')
                     except asyncio.CancelledError:
                         raise
                     except Exception as exc:
@@ -238,7 +237,7 @@ class DailyTarotScheduler:
                 raise
             except Exception as exc:
                 self.last_error = type(exc).__name__
-                LOG.warning('[AgentTarot] scheduler check deferred (%s); existing send claims retained', type(exc).__name__)
+                logger.warning('[AgentTarot] scheduler check deferred (%s); existing send claims retained', type(exc).__name__)
             await asyncio.sleep(max(0.05, min(20, delay)))
 
     async def stop(self):

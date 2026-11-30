@@ -6,7 +6,7 @@ capabilities, native tool boundaries and network restrictions enforce authority.
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import base64
 import json
-import logging
+from astrbot.api import logger
 import re
 import unicodedata
 from contextlib import aclosing
@@ -227,7 +227,7 @@ class InjectionGuard:
 
     def block(self):
         self.denied += 1
-        logging.getLogger(__name__).warning('Agent security boundary blocked an unauthorized tool or unsafe web request')
+        logger.warning('Agent security boundary blocked an unauthorized tool or unsafe web request')
 
     def install(self):
         from astrbot.core.astr_agent_tool_exec import FunctionToolExecutor
@@ -262,13 +262,13 @@ class InjectionGuard:
                                     if len(result.content) == 1 and hasattr(result.content[0], 'text'):
                                         result.content[0].text = json.dumps(data, ensure_ascii=False)
                         except Exception:
-                            logging.getLogger(__name__).warning('Public knowledge save failed; no saved claim assumed')
+                            logger.warning('Public knowledge save failed; no saved claim assumed')
                     visuals = getattr(guard.plugin, 'visuals', None)
                     if event is not None and guard.plugin.allowed(event) and visuals and (not getattr(result, 'isError', False)):
                         try:
                             visuals.enqueue_result(event, getattr(tool, 'name', ''), args, result)
                         except Exception:
-                            logging.getLogger(__name__).warning('Visual learning was not queued; no learned claim assumed')
+                            logger.warning('Visual learning was not queued; no learned claim assumed')
                     yield result
 
         async def search_call(tool, context, **args):
@@ -285,7 +285,7 @@ class InjectionGuard:
                 args = {**args, 'max_results': min(3, args.get('max_results', 3))}
                 result = await search_original(tool, context, **args)
             except Exception:
-                logging.getLogger(__name__).warning('Agent public search failed; internal diagnostic withheld from conversation')
+                logger.warning('Agent public search failed; internal diagnostic withheld from conversation')
                 return '这次搜索没有取得结果，可以稍后再试'
             try:
                 data = json.loads(result)

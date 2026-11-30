@@ -3,7 +3,7 @@ from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens
 import asyncio
 import re
 import time
-import logging
+from astrbot.api import logger
 try:
     from .protocol_guard import has_internal_protocol
     from .error_guard import has_internal_error
@@ -77,7 +77,7 @@ class MessageControl:
         try:
             self.status.record(event, action, target, state, receipt)
         except Exception:
-            logging.getLogger(__name__).warning('Dispatch outcome persistence deferred; native delivery result unchanged')
+            logger.warning('Dispatch outcome persistence deferred; native delivery result unchanged')
 
     @staticmethod
     def reply_component(event):
@@ -139,7 +139,7 @@ class MessageControl:
             try:
                 self.delivery_observer(platform, action, params, result)
             except Exception:
-                logging.getLogger(__name__).warning('Public life receipt indexing deferred')
+                logger.warning('Public life receipt indexing deferred')
 
     def install(self):
         from aiocqhttp import CQHttp
@@ -160,17 +160,17 @@ class MessageControl:
                 platform = control.platform_for(client)
                 return not platform or guard(platform, action, params, job_id=job.ident if job else '', kind=job.kind if job else 'normal')
             except Exception:
-                logging.getLogger(__name__).warning('Plan send verification unavailable; submission withheld')
+                logger.warning('Plan send verification unavailable; submission withheld')
                 return False
 
         async def native_call(client, action, **params):
             if not plan_permitted(client, action, params):
                 raise OutboundSkipped()
             if not control.stopped and action in {'send_group_msg', 'send_private_msg', 'send_msg'} and has_internal_error(params.get('message')):
-                logging.getLogger(__name__).warning('Suppressed internal service error before QQ send')
+                logger.warning('Suppressed internal service error before QQ send')
                 return False
             if not control.stopped and action in {'send_group_msg', 'send_private_msg', 'send_msg'} and has_internal_protocol(params.get('message')):
-                logging.getLogger(__name__).warning('Blocked internal protocol text before QQ send')
+                logger.warning('Blocked internal protocol text before QQ send')
                 return False
             unit = None
             if not control.stopped and control.delivery_tracker and (action in {'send_group_msg', 'send_private_msg', 'send_msg'}):
@@ -181,7 +181,7 @@ class MessageControl:
                 except OutboundSkipped:
                     raise
                 except Exception:
-                    logging.getLogger(__name__).warning('Reply send preparation could not be recorded; no delivery assumed')
+                    logger.warning('Reply send preparation could not be recorded; no delivery assumed')
             try:
                 result = await api_original(client, action, **params)
             except BaseException:
@@ -189,13 +189,13 @@ class MessageControl:
                     try:
                         control.delivery_tracker.finish(unit, raised=True)
                     except Exception:
-                        logging.getLogger(__name__).warning('Reply send uncertainty persistence deferred')
+                        logger.warning('Reply send uncertainty persistence deferred')
                 raise
             if unit:
                 try:
                     control.delivery_tracker.finish(unit, result)
                 except Exception:
-                    logging.getLogger(__name__).warning('Confirmed reply persistence deferred; native result unchanged')
+                    logger.warning('Confirmed reply persistence deferred; native result unchanged')
             if not control.stopped and action in {'send_group_msg', 'send_private_msg'}:
                 try:
                     platform = control.platform_for(client)
@@ -391,7 +391,7 @@ class MessageControl:
             self.db.execute('UPDATE message_operations SET response=? WHERE session=? AND message_id=?', (response, session, message_id))
             self.db.commit()
         except Exception:
-            logging.getLogger(__name__).warning('Command result persistence deferred; native delivery result unchanged')
+            logger.warning('Command result persistence deferred; native delivery result unchanged')
         return response
 
     async def _handle(self, event):

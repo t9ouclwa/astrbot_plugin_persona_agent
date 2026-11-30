@@ -1,12 +1,11 @@
 """Book actual reported usage by call source, with no content or identifiers."""
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 from contextvars import ContextVar
-import logging
+from astrbot.api import logger
 from pathlib import Path
 import sqlite3
 import time
 USAGE_SOURCE = ContextVar('agent_usage_source', default='')
-LOG = logging.getLogger(__name__)
 
 async def tagged(source, call, **kwargs):
     token = USAGE_SOURCE.set(source)
@@ -45,4 +44,4 @@ class UsageLedger:
             with sqlite3.connect(self.path, timeout=0.2) as db:
                 db.execute('INSERT INTO usage(at,category,model,uncached_input,cached_input,output,state) VALUES(?,?,?,?,?,?,?)', (time.time(), category, model, *(values if measured else (None, None, None)), 'reported' if measured else 'unknown'))
         except sqlite3.Error:
-            LOG.warning('Model usage could not be saved')
+            logger.warning('Model usage could not be saved')

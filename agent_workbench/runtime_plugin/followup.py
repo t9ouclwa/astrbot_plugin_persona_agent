@@ -4,7 +4,7 @@ from .usage_meter import tagged
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import asyncio
 import json
-import logging
+from astrbot.api import logger
 import re
 import time
 from dataclasses import dataclass
@@ -265,7 +265,7 @@ class FollowUp:
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            logging.getLogger(__name__).info('Optional follow-up skipped: %s', type(exc).__name__)
+            logger.info('Optional follow-up skipped: %s', type(exc).__name__)
 
     async def stop(self):
         tasks = [pending.task for pending in self.pending.values() if pending.task]

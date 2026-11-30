@@ -1,6 +1,6 @@
 """One ordered policy pipeline, independent of host hook priority numbers."""
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
-import logging
+from astrbot.api import logger
 import re
 from .followup import is_one_shot
 from .owner_transparency import verified_owner_private, actual_owner_question
@@ -208,7 +208,7 @@ class ReplyPipeline:
             return self._process(event, text, delivery=delivery)
         except Exception as exc:
             event._agent_reply_validation = {'state': 'failed', 'reason': type(exc).__name__}
-            logging.getLogger(__name__).warning('Reply validation failed (%s); output withheld without exposing content', type(exc).__name__)
+            logger.warning('Reply validation failed (%s); output withheld without exposing content', type(exc).__name__)
             return ''
 
     def _process(self, event, text, *, delivery=False):
@@ -300,7 +300,7 @@ class ReplyPipeline:
         try:
             self.plugin.reply_delivery.draft(event, raw, final)
         except Exception:
-            logging.getLogger(__name__).warning('Reply draft audit unavailable; only native receipts may create chat history')
+            logger.warning('Reply draft audit unavailable; only native receipts may create chat history')
 
     def decorate(self, event, result, Plain):
         if not self.plugin.allowed(event) or not result:

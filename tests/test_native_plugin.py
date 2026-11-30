@@ -1,5 +1,5 @@
 """Market install, native configuration and quota tests; no external endpoints."""
-import asyncio,importlib.util,json,os,sys,tempfile,types,unittest,zipfile
+import ast,asyncio,importlib.util,json,os,sys,tempfile,types,unittest,zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace as N
@@ -108,6 +108,66 @@ class MarketPackageTests(unittest.TestCase):
                 for n in ['main.py','metadata.yaml','_conf_schema.json','requirements.txt','views/console/index.html','agent_workbench/runtime_plugin/bilibili/worker.mjs']:
                     self.assertIn(prefix+n,names)
                 self.assertFalse(any(any(p in name for p in ['/data/','/runtime/','__pycache__','owner.json','access-key.txt']) for name in names))
+
+
+class MarketLoggingTests(unittest.TestCase):
+    def test_installable_archive_uses_only_astrbot_logging_interface(self):
+        forbidden = {'logging', 'loguru'}
+        violations = []
+        logger_imports = 0
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / 'plugin.zip'
+            package(output)
+            with zipfile.ZipFile(output) as archive:
+                for name in archive.namelist():
+                    if not name.endswith('.py'):
+                        continue
+                    for node in ast.walk(ast.parse(archive.read(name), filename=name)):
+                        if isinstance(node, ast.Import):
+                            if any(alias.name.split('.')[0] in forbidden for alias in node.names):
+                                violations.append((name, node.lineno, 'logger import'))
+                        elif isinstance(node, ast.ImportFrom):
+                            if (node.module or '').split('.')[0] in forbidden:
+                                violations.append((name, node.lineno, 'logger import'))
+                            if node.module == 'astrbot.api':
+                                logger_imports += sum(alias.name == 'logger' for alias in node.names)
+                        elif isinstance(node, ast.Call):
+                            func = node.func
+                            called = func.id if isinstance(func, ast.Name) else func.attr if isinstance(func, ast.Attribute) else ''
+                            if called == 'getLogger':
+                                violations.append((name, node.lineno, 'logger factory'))
+                            if called in {'__import__', 'import_module'} and node.args:
+                                arg = node.args[0]
+                                if isinstance(arg, ast.Constant) and isinstance(arg.value, str) and arg.value.split('.')[0] in forbidden:
+                                    violations.append((name, node.lineno, 'dynamic logger import'))
+        self.assertGreater(logger_imports, 0)
+        self.assertEqual(violations, [], violations)
+
+    def test_usage_persistence_failure_is_reported_through_framework_logger(self):
+        from agent_workbench.runtime_plugin import usage_meter
+        with tempfile.TemporaryDirectory() as folder:
+            ledger = usage_meter.UsageLedger(Path(folder) / 'usage.sqlite3')
+            with patch.object(usage_meter, 'logger') as output, patch.object(
+                usage_meter.sqlite3, 'connect', side_effect=usage_meter.sqlite3.OperationalError('synthetic write failure')
+            ):
+                ledger.record('fixture', 'fixture-model', N(usage=None))
+            output.warning.assert_called_once_with('Model usage could not be saved')
+
+    def test_context_overflow_preserves_framework_info_and_warning_levels(self):
+        from agent_workbench.runtime_plugin import request_budget
+        with tempfile.TemporaryDirectory() as folder:
+            guard = request_budget.RequestBudget(lambda event: False, Path(folder) / 'absent-tokenizer.json')
+            for limit, level in [(100, 'info'), (request_budget.INPUT_LIMIT, 'warning')]:
+                with self.subTest(level=level), patch.object(request_budget, 'logger') as output:
+                    current = 'x' * (limit + 1000)
+                    messages = [{'role': 'user', 'content': 'earlier'},
+                                {'role': 'assistant', 'content': 'acknowledged'},
+                                {'role': 'user', 'content': current}]
+                    packed = guard.bound(messages, None, 'private', limit=limit, query=current)
+                    self.assertEqual(packed[-1]['content'], current)
+                    calls = [call for call in getattr(output, level).call_args_list
+                             if call.args and str(call.args[0]).startswith('Agent context exceeds packing target:')]
+                    self.assertEqual(len(calls), 1)
 
 
 class NativeRuntimeTests(unittest.IsolatedAsyncioTestCase):

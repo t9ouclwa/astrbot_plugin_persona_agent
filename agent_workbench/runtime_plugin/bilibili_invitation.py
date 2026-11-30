@@ -1,13 +1,13 @@
 """A fresh owner invitation lets the character choose real, budgeted browsing."""
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
-import json, logging, re, time
+import json, re, time
+from astrbot.api import logger
 from contextlib import closing
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from .owner_transparency import verified_owner_private
 from .bilibili_capabilities import COMMENT_RULE, comment_status, status_note
 MARKER = '[agent_bilibili_invitation]'
-log = logging.getLogger(__name__)
 BILI = re.compile('b\\s*站|哔哩|bilibili|刷视频', re.I)
 POLICY = '主人本轮是在邀请你自己决定要不要现在刷B站，不是强制，也不要求改日程。按自己的兴趣和状态决定，可以不刷；先调用choose_bilibili_browsing，decision选start或skip。选择start时自己选1到20分钟，常用5分钟；程序会在共用预算内实际取首页推荐、追看相关推荐、抽帧和读可用字幕。不要为这个即时邀请调用choose_own_day_activity或网页搜索来代替刷视频。这是本轮确实可用的入口，不从旧聊天推断开关没接。自动浏览暂停不阻止一次新的主人明确邀请，也不会因此永久开启自动浏览。工具回执只说明决定已记录/任务已排队，不等于已经刷到内容；尚未分析的候选不能说看过。预算不足、登录失效或全局停用时如实说明，不编执行结果。最后沿用自己的口吻自然回应，不要复述接口、预算账本或工作汇报。'
 POLICY += COMMENT_RULE
@@ -63,13 +63,13 @@ class BrowsingInvitation:
         except (AttributeError, KeyError):
             tool = None
         if not tool or not tool.active:
-            log.warning('[AgentBilibiliInvitation] choice_tool_unavailable')
+            logger.warning('[AgentBilibiliInvitation] choice_tool_unavailable')
             return False
         if request.func_tool is None:
             from astrbot.core.agent.tool import ToolSet
             request.func_tool = ToolSet()
         request.func_tool.add_tool(tool)
-        log.info('[AgentBilibiliInvitation] current_owner_choice_tool_exposed')
+        logger.info('[AgentBilibiliInvitation] current_owner_choice_tool_exposed')
         return True
 
     def allowed(self, event):
@@ -82,7 +82,7 @@ class BrowsingInvitation:
             return '本轮没有新的主人刷视频邀请，未启动'
         if decision not in {'start', 'skip'} or type(minutes) is not int or (not 1 <= minutes <= 20):
             return '决定或时长无效，未启动'
-        log.info('[AgentBilibiliInvitation] choice_received decision=%s', decision)
+        logger.info('[AgentBilibiliInvitation] choice_received decision=%s', decision)
         if decision == 'start' and (not setting('model.supports_images', False)):
             return '当前模型未配置图像能力，未启动视频分析'
         snap = event._agent_bili_invitation

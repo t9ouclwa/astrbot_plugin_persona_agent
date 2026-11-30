@@ -9,7 +9,7 @@ from contextvars import ContextVar
 import re
 import time
 import uuid
-import logging
+from astrbot.api import logger
 from .outbound_coordinator import OutboundSkipped
 try:
     from .memory import SECRET
@@ -180,7 +180,7 @@ class ReplyDelivery:
             next_text = compact(unit['text'])
             replayed_prefix = bool(sent and expected.startswith(sent) and (not expected[len(sent):].startswith(next_text)) and any((compact(text) == next_text for text in receipts)))
             if complete or uncertain or prior_partial or replayed_prefix:
-                logging.getLogger(__name__).info('[AgentReplyTurn] suppressed duplicate or uncertain batch submission before native API')
+                logger.info('[AgentReplyTurn] suppressed duplicate or uncertain batch submission before native API')
                 raise DuplicateReply() if complete or replayed_prefix else OutboundSkipped()
 
     def covers_source(self, attempt, source):
@@ -215,7 +215,7 @@ class ReplyDelivery:
             try:
                 pacing.confirm(unit)
             except Exception:
-                logging.getLogger(__name__).warning('[AgentTopicPacing] receipt topic update deferred')
+                logger.warning('[AgentTopicPacing] receipt topic update deferred')
         if state == 'confirmed':
             stored = self.db.execute('SELECT text FROM reply_deliveries WHERE domain=? AND session=? AND receipt=?', (unit['domain'], unit['session'], receipt)).fetchone()
             if stored and stored[0]:

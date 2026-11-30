@@ -4,8 +4,7 @@ The host emits assistant prose before executing tools. Filtering display events,
 not the LLMResponse, preserves arguments, reasoning fields and result pairing.
 """
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
-import logging
-log = logging.getLogger(__name__)
+from astrbot.api import logger
 
 class ReplyTurnGuard:
 
@@ -45,7 +44,7 @@ class ReplyTurnGuard:
                 async for result in source:
                     if active and result.type == 'llm_result':
                         if not runner.done():
-                            log.info('[AgentReplyTurn] withheld tool-round assistant prose; tools continue before final delivery')
+                            logger.info('[AgentReplyTurn] withheld tool-round assistant prose; tools continue before final delivery')
                             continue
                         if getattr(result.data.get('chain'), 'type', '') != 'reasoning':
                             emitted = True
@@ -64,7 +63,7 @@ class ReplyTurnGuard:
         for cls, name, old, new in [(ToolLoopAgentRunner, '_iter_llm_responses', original_iter, iterate), (ToolLoopAgentRunner, 'step', original_step, step)]:
             setattr(cls, name, new)
             self.hooks.append((cls, name, old, new))
-        log.info('[AgentReplyTurn] terminal response gate and scoped send completion guards ready')
+        logger.info('[AgentReplyTurn] terminal response gate and scoped send completion guards ready')
 
     def stop(self):
         for cls, name, old, new in reversed(self.hooks):

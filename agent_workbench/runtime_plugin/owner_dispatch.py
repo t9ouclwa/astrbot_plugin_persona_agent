@@ -1,5 +1,6 @@
 """Real owner-private group instructions, with durable exact-message proposals."""
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
+from astrbot.api import logger
 import json
 import re
 import time
@@ -172,8 +173,7 @@ class OwnerDispatch:
                 self.db.execute("UPDATE owner_group_proposals SET state=?,receipt=? WHERE session=? AND state='submitted'", (state, receipt, session))
             self.db.commit()
         except Exception:
-            import logging
-            logging.getLogger(__name__).warning('Owner dispatch ledger update deferred; native delivery result unchanged')
+            logger.warning('Owner dispatch ledger update deferred; native delivery result unchanged')
         return result
 
     async def handle(self, event):

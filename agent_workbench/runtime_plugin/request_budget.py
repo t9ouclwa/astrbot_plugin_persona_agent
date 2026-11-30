@@ -3,7 +3,7 @@ from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens
 from contextvars import ContextVar
 from dataclasses import dataclass
 import json
-import logging
+from astrbot.api import logger
 import re
 from .token_count import Tokenizer
 try:
@@ -46,7 +46,6 @@ PUBLIC_TOOLS = {'web_search_anysearch', 'read_public_page', 'search_moegirl'}
 TOOL_TEXT_TARGETS = {'web_search_anysearch': 2200, 'read_public_page': 5000, 'search_moegirl': 2800}
 CURRENT_CONTEXT = re.compile('^\\[(?:agent_|group_chat|group_context)', re.I)
 PAGE = re.compile('^\\[agent_public_page\\]\\s*(.*?)\\s*\\[/agent_public_page\\]$', re.S)
-log = logging.getLogger(__name__)
 
 def text_of(content):
     if isinstance(content, str):
@@ -229,7 +228,7 @@ class RequestBudget:
         while kept and cost(leading + [m for group in kept for m in group] + tail) > limit:
             kept.pop(0)
         if recent and (not kept) and (cost(protected) > limit):
-            log.log(logging.INFO if limit < INPUT_LIMIT else logging.WARNING, 'Agent context exceeds packing target: scope=%s estimate=%d target=%d', scope, cost(protected), limit)
+            (logger.info if limit < INPUT_LIMIT else logger.warning)('Agent context exceeds packing target: scope=%s estimate=%d target=%d', scope, cost(protected), limit)
         remaining_history = history[:-len(recent)] if recent else history
         if len(kept) == len(recent):
             for entries in reversed(remaining_history):
@@ -239,7 +238,7 @@ class RequestBudget:
                 kept.insert(0, entries)
         result = leading + [m for group in kept for m in group] + tail
         self.last_pack = {'scope': scope, 'input_estimate': cost(result), 'input_target': limit, 'recent_turns': min(len(kept), RECENT_TURNS), 'history_turns': len(kept), 'reserved_recent_tokens': spent, 'irreducible_overflow': cost(result) > limit}
-        log.info('[AgentContextBudget] scope=%s input=%d target=%d history_turns=%d recent_reserve=%d', scope, cost(result), limit, len(kept), spent)
+        logger.info('[AgentContextBudget] scope=%s input=%d target=%d history_turns=%d recent_reserve=%d', scope, cost(result), limit, len(kept), spent)
         return result
 
     def estimate(self, messages, tools):
@@ -263,7 +262,7 @@ class RequestBudget:
         mode = turn.mode
         if turn.calls >= TURN_CALLS[mode]:
             turn.refusal = 'call_limit'
-            log.warning('[AgentBudgetReject] reason=call_limit scope=%s calls=%d', turn.scope, turn.calls)
+            logger.warning('[AgentBudgetReject] reason=call_limit scope=%s calls=%d', turn.scope, turn.calls)
             return (None, None)
         remaining = TURN_LIMIT[mode] - turn.spent
         output = min(OUTPUT_LIMIT[mode], payload.get('max_tokens') or OUTPUT_LIMIT[mode])
@@ -277,7 +276,7 @@ class RequestBudget:
             estimated = self.estimate(bounded, tools)
         if estimated > hard_input or estimated + output > remaining:
             turn.refusal = 'input_or_turn_cap'
-            log.warning('[AgentBudgetReject] reason=input_or_turn_cap scope=%s estimate=%d absolute_cap=%d remaining=%d', turn.scope, estimated, hard_input, remaining)
+            logger.warning('[AgentBudgetReject] reason=input_or_turn_cap scope=%s estimate=%d absolute_cap=%d remaining=%d', turn.scope, estimated, hard_input, remaining)
             return (None, None)
         turn.calls += 1
         result = {**payload, 'messages': bounded, 'max_tokens': output}
@@ -286,7 +285,7 @@ class RequestBudget:
         if turn.calls == 1 and any((t.name == 'choose_bilibili_browsing' for t in getattr(tools, 'tools', ()))) and any((m.get('role') == 'system' and '[agent_bilibili_invitation]' in text_of(m.get('content')) for m in bounded)):
             result['tool_choice'] = {'type': 'function', 'function': {'name': 'choose_bilibili_browsing'}}
             result['thinking'] = {'type': 'disabled'}
-            log.info('[AgentBilibiliInvitation] choice_request_non_thinking')
+            logger.info('[AgentBilibiliInvitation] choice_request_non_thinking')
         final_reserve = min(INPUT_LIMIT, max(estimated, CASUAL_INPUT_LIMIT[turn.scope])) + OUTPUT_LIMIT[mode]
         if tools and (turn.calls == TURN_CALLS[mode] or remaining - estimated - output < final_reserve):
             result['tool_choice'] = 'none'
@@ -377,7 +376,7 @@ class RequestBudget:
         for cls, name, old, new in ((ToolLoopAgentRunner, '_iter_llm_responses', original_iter, iterate), (ProviderOpenAIOfficial, '_query', original_query, query), (ProviderOpenAIOfficial, '_query_stream', original_stream, stream)):
             setattr(cls, name, new)
             self.hooks.append((cls, name, old, new))
-        log.info('[AgentBudgetRecovery] correctness-first packing ready; absolute input=%d, tool continuation/final-answer allowance=%d', INPUT_LIMIT, TURN_CALLS['extended'])
+        logger.info('[AgentBudgetRecovery] correctness-first packing ready; absolute input=%d, tool continuation/final-answer allowance=%d', INPUT_LIMIT, TURN_CALLS['extended'])
 
     def stop(self):
         self.stopped=True
