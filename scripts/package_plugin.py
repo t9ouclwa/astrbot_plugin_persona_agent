@@ -32,7 +32,8 @@ def materialize(check=False,root=ROOT):
 def package(output,root=ROOT):
     materialize(check=True,root=root)
     top={'main.py','metadata.yaml','_conf_schema.json','requirements.txt','README.md','LICENSE','THIRD_PARTY_NOTICES.md','.gitignore'}
-    files=[(name,data) for name,data in sources(root) if name in top or name.startswith(('agent_workbench/','views/','.astrbot-plugin/'))]
+    documentation={'docs/PLUGIN_GUIDE.md','docs/PLUGIN_ARCHITECTURE.md','docs/PLUGIN_VERIFICATION.json'}
+    files=[(name,data) for name,data in sources(root) if name in top or name in documentation or name.startswith(('agent_workbench/','views/','.astrbot-plugin/'))]
     readme=root/'docs/PLUGIN_README.md'
     if readme.is_file():files=[(name,readme.read_bytes() if name=='README.md' else data) for name,data in files]
     manifest={n:hashlib.sha256(b).hexdigest() for n,b in files}
