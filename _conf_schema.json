@@ -1,0 +1,408 @@
+{
+  "role": {
+    "type": "object",
+    "description": "自定义人格",
+    "items": {
+      "name": {
+        "type": "string",
+        "description": "角色名称",
+        "default": ""
+      },
+      "pronouns": {
+        "type": "string",
+        "description": "称呼与人称",
+        "default": ""
+      },
+      "background": {
+        "type": "text",
+        "description": "背景设定",
+        "default": ""
+      },
+      "personality": {
+        "type": "text",
+        "description": "性格与交往边界",
+        "default": ""
+      },
+      "speaking_style": {
+        "type": "text",
+        "description": "说话风格",
+        "default": ""
+      },
+      "aliases": {
+        "type": "list",
+        "description": "角色别名",
+        "default": [],
+        "items_type": "string"
+      },
+      "attributes": {
+        "type": "text",
+        "description": "role.attributes",
+        "default": "{}",
+        "editor_mode": true,
+        "editor_language": "json"
+      },
+      "topic_aliases": {
+        "type": "text",
+        "description": "role.topic_aliases",
+        "default": "{}",
+        "editor_mode": true,
+        "editor_language": "json"
+      }
+    }
+  },
+  "rules": {
+    "type": "text",
+    "description": "行为规则（JSON；也可在插件控制台逐条编辑）",
+    "default": "[]",
+    "editor_mode": true,
+    "editor_language": "json"
+  },
+  "features": {
+    "type": "object",
+    "description": "功能开关",
+    "items": {
+      "memory": {
+        "type": "bool",
+        "description": "长期记忆",
+        "default": false
+      },
+      "emotion": {
+        "type": "bool",
+        "description": "情绪变化",
+        "default": false
+      },
+      "schedule": {
+        "type": "bool",
+        "description": "日程安排",
+        "default": false
+      },
+      "web_search": {
+        "type": "bool",
+        "description": "联网搜索",
+        "default": false
+      },
+      "bilibili": {
+        "type": "bool",
+        "description": "B站浏览",
+        "default": false,
+        "hint": "开启后在插件控制台扫码。需要 Node.js 24 与可用的 FFmpeg；评论和点赞另有开关。"
+      },
+      "qq": {
+        "type": "bool",
+        "description": "QQ 接入",
+        "default": false
+      },
+      "proactive": {
+        "type": "bool",
+        "description": "主动聊天",
+        "default": false
+      },
+      "comments": {
+        "type": "bool",
+        "description": "B站评论",
+        "default": false
+      },
+      "likes": {
+        "type": "bool",
+        "description": "B站点赞",
+        "default": false
+      },
+      "diary": {
+        "type": "bool",
+        "description": "日记",
+        "default": false
+      },
+      "growth": {
+        "type": "bool",
+        "description": "成长与认知",
+        "default": false
+      },
+      "voice": {
+        "type": "bool",
+        "description": "语音理解",
+        "default": false
+      },
+      "scheduled_command": {
+        "type": "bool",
+        "description": "定时平台指令",
+        "default": false
+      },
+      "followup": {
+        "type": "bool",
+        "description": "补充回复",
+        "default": false
+      }
+    }
+  },
+  "model": {
+    "type": "object",
+    "description": "模型连接与计费价格",
+    "items": {
+      "provider": {
+        "type": "string",
+        "description": "model.provider",
+        "default": ""
+      },
+      "name": {
+        "type": "string",
+        "description": "模型名称（选择提供方后自动读取）",
+        "default": ""
+      },
+      "base_url": {
+        "type": "string",
+        "description": "接口地址（选择提供方后自动读取）",
+        "default": ""
+      },
+      "api_key_env": {
+        "type": "string",
+        "description": "model.api_key_env",
+        "default": "AGENT_MODEL_API_KEY"
+      },
+      "supports_images": {
+        "type": "bool",
+        "description": "所选模型支持图片",
+        "default": false
+      },
+      "input_per_million": {
+        "type": "float",
+        "description": "每百万输入 token 价格／元",
+        "default": 0
+      },
+      "cached_input_per_million": {
+        "type": "float",
+        "description": "每百万缓存输入 token 价格／元",
+        "default": 0
+      },
+      "output_per_million": {
+        "type": "float",
+        "description": "每百万输出 token 价格／元",
+        "default": 0
+      },
+      "extra_body": {
+        "type": "text",
+        "description": "model.extra_body",
+        "default": "{}",
+        "editor_mode": true,
+        "editor_language": "json"
+      },
+      "image_tokens_per_image": {
+        "type": "int",
+        "description": "model.image_tokens_per_image",
+        "default": 4096
+      },
+      "pricing_confirmed": {
+        "type": "bool",
+        "description": "已核对下方模型价格",
+        "default": false
+      }
+    }
+  },
+  "budget": {
+    "type": "object",
+    "description": "费用与 token 控制",
+    "items": {
+      "currency": {
+        "type": "string",
+        "description": "记账币种",
+        "default": "CNY"
+      },
+      "daily_limit": {
+        "type": "float",
+        "description": "每日费用上限／元",
+        "default": 0
+      },
+      "cost_limit_enabled": {
+        "type": "bool",
+        "description": "启用每日费用限制",
+        "default": true
+      },
+      "token_limit_enabled": {
+        "type": "bool",
+        "description": "启用每日 token 限制",
+        "default": false
+      },
+      "daily_token_limit": {
+        "type": "int",
+        "description": "每日输入加输出 token 上限",
+        "default": 0,
+        "hint": "输入包含缓存输入，输出包含模型报告的输出用量；未知结果保留请求前预留。0 表示不允许本插件发起模型调用。关闭开关后仍记录用量。"
+      },
+      "timezone": {
+        "type": "string",
+        "description": "每日重置时区",
+        "default": "UTC"
+      },
+      "max_context_tokens": {
+        "type": "int",
+        "description": "单次输入上限／tokens",
+        "default": 65536
+      },
+      "max_tool_calls": {
+        "type": "int",
+        "description": "每轮工具调用上限",
+        "default": 4
+      }
+    }
+  },
+  "console": {
+    "type": "object",
+    "description": "控制台显示",
+    "items": {
+      "title": {
+        "type": "string",
+        "description": "控制台标题",
+        "default": "Agent 控制台"
+      },
+      "group_aliases": {
+        "type": "text",
+        "description": "console.group_aliases",
+        "default": "{}",
+        "editor_mode": true,
+        "editor_language": "json"
+      }
+    }
+  },
+  "runtime": {
+    "type": "object",
+    "description": "运行模式",
+    "items": {
+      "enabled": {
+        "type": "bool",
+        "description": "启用本插件接管已配置的会话",
+        "default": false
+      },
+      "mode": {
+        "type": "string",
+        "description": "模式：mock 模拟／live 正式",
+        "default": "mock",
+        "options": [
+          "mock",
+          "live"
+        ]
+      }
+    }
+  },
+  "connections": {
+    "type": "object",
+    "description": "模型与 QQ 接入范围",
+    "items": {
+      "owner_id": {
+        "type": "string",
+        "description": "管理者 QQ",
+        "default": ""
+      },
+      "bot_id": {
+        "type": "string",
+        "description": "机器人 QQ",
+        "default": ""
+      },
+      "provider_id": {
+        "type": "string",
+        "description": "AstrBot 模型提供方 ID",
+        "default": "",
+        "hint": "使用 AstrBot 已配置的 OpenAI Chat Completions 兼容提供方；不在本插件保存 API 密钥。"
+      },
+      "group_ids": {
+        "type": "list",
+        "description": "接管的群号",
+        "default": [],
+        "items_type": "string"
+      },
+      "private_user_ids": {
+        "type": "list",
+        "description": "接管的私聊 QQ（自动包含管理者）",
+        "default": [],
+        "items_type": "string"
+      }
+    }
+  },
+  "schedule": {
+    "type": "text",
+    "description": "日程高级配置（JSON）",
+    "default": "{\n  \"timezone\": \"UTC\",\n  \"week\": {\n    \"0\": [],\n    \"1\": [],\n    \"2\": [],\n    \"3\": [],\n    \"4\": [],\n    \"5\": [],\n    \"6\": []\n  },\n  \"routines\": [],\n  \"default_location\": \"\",\n  \"activity_templates\": []\n}",
+    "editor_mode": true,
+    "editor_language": "json"
+  },
+  "emotion": {
+    "type": "text",
+    "description": "情绪基线与恢复参数（JSON）",
+    "default": "{\n  \"baseline\": {\n    \"mood\": 0.0,\n    \"energy\": 0.5,\n    \"curiosity\": 0.5,\n    \"stress\": 0.0,\n    \"confidence\": 0.5\n  },\n  \"recovery_seconds\": {\n    \"mood\": 7200,\n    \"energy\": 10800,\n    \"curiosity\": 7200,\n    \"stress\": 7200,\n    \"confidence\": 10800\n  }\n}",
+    "editor_mode": true,
+    "editor_language": "json"
+  },
+  "bilibili": {
+    "type": "object",
+    "description": "B站策略（总开关在功能开关中）",
+    "items": {
+      "automatic_enabled": {
+        "type": "bool",
+        "description": "允许自主安排刷视频",
+        "default": false
+      },
+      "like_probability": {
+        "type": "float",
+        "description": "喜欢后点赞概率（0—1）",
+        "default": 0.0
+      },
+      "comment_probability": {
+        "type": "float",
+        "description": "特别喜欢后评论概率（0—1）",
+        "default": 0.0
+      },
+      "mention_uid": {
+        "type": "string",
+        "description": "互动管理者的 B站 UID",
+        "default": ""
+      },
+      "mention_replies": {
+        "type": "bool",
+        "description": "读取并回复管理者评论通知",
+        "default": false
+      },
+      "frame_count": {
+        "type": "int",
+        "description": "普通视频抽帧数（9 的倍数）",
+        "default": 36
+      },
+      "shared_frame_count": {
+        "type": "int",
+        "description": "分享视频抽帧数（9 的倍数）",
+        "default": 72
+      },
+      "minimum_interval_seconds": {
+        "type": "int",
+        "description": "bilibili.minimum_interval_seconds",
+        "default": 60
+      },
+      "related_depth": {
+        "type": "int",
+        "description": "bilibili.related_depth",
+        "default": 3
+      },
+      "schedule_attempts": {
+        "type": "int",
+        "description": "bilibili.schedule_attempts",
+        "default": 2
+      },
+      "schedule_retry_seconds": {
+        "type": "int",
+        "description": "bilibili.schedule_retry_seconds",
+        "default": 1800
+      }
+    }
+  },
+  "scheduled_command": {
+    "type": "text",
+    "description": "scheduled_command",
+    "default": "{\n  \"group_id\": \"\",\n  \"command\": \"\",\n  \"start\": \"\",\n  \"end\": \"\"\n}",
+    "editor_mode": true,
+    "editor_language": "json"
+  },
+  "memory": {
+    "type": "text",
+    "description": "记忆整理参数（JSON）",
+    "default": "{\n  \"share_private_low_risk\": false,\n  \"max_inject\": 8,\n  \"extract_interval_seconds\": 300,\n  \"extract_message_count\": 8,\n  \"extract_idle_seconds\": 120\n}",
+    "editor_mode": true,
+    "editor_language": "json"
+  }
+}

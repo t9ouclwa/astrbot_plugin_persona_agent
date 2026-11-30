@@ -1,0 +1,7 @@
+{
+  "workbench_data": {"type":"string","default":"","description":"独立控制台状态目录；留空时使用 AGENT_WORKBENCH_DATA"},
+  "enabled": {"type":"bool","default":false,"description":"运行开关由独立控制台的运行模式统一管理"},
+  "owner_id": {"type":"string","default":"","description":"管理者标识由控制台配置，初始为空"},
+  "group_ids": {"type":"list","default":[],"description":"接入名单由控制台配置，初始为空"},
+  "private_user_ids": {"type":"list","default":[],"description":"接入名单由控制台配置，初始为空"}
+}

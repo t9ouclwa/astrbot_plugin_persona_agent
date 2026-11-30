@@ -1,0 +1,8 @@
+{
+  "views": {
+    "console": {
+      "title": "Agent 控制台",
+      "description": "人格、规则、记忆、情绪、B站与用量控制"
+    }
+  }
+}

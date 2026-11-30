@@ -1,0 +1,8 @@
+{
+  "views": {
+    "console": {
+      "title": "Agent Console",
+      "description": "Persona, rules, memory, emotions, Bilibili and usage controls"
+    }
+  }
+}

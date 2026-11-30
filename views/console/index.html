@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Agent 控制台</title><link rel="stylesheet" href="./style.css"><script src="./app.js" type="module"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside id="sidebar">
+      <a href="#overview" class="brand"><span class="brand-icon" aria-hidden="true">a</span><span id="brand-title">Agent 控制台</span></a>
+      <div class="nav-caption">WORKSPACE</div>
+      <nav aria-label="主导航">
+        <a href="#overview" data-view="overview"><span class="nav-symbol" aria-hidden="true">◫</span>总览</a>
+        <a href="#character" data-view="character"><span class="nav-symbol" aria-hidden="true">◉</span>角色与规则</a>
+        <a href="#features" data-view="features"><span class="nav-symbol" aria-hidden="true">◇</span>功能与预算</a>
+        <a href="#memories" data-view="memories"><span class="nav-symbol" aria-hidden="true">▤</span>记忆与兴趣</a>
+<a href="#emotion" data-view="emotion"><span class="nav-symbol" aria-hidden="true">◌</span>情绪与变化</a>
+<a href="#bilibili" data-view="bilibili"><span class="nav-symbol" aria-hidden="true">▣</span>B站</a>
+<a href="#schedule" data-view="schedule"><span class="nav-symbol" aria-hidden="true">▦</span>日程与日记</a>
+<a href="#growth" data-view="growth"><span class="nav-symbol" aria-hidden="true">⌁</span>成长与认知</a>
+        <a href="#events" data-view="events"><span class="nav-symbol" aria-hidden="true">↗</span>行为记录</a>
+        <a href="#settings" data-view="settings"><span class="nav-symbol" aria-hidden="true">⚙</span>模型与设置</a>
+      </nav>
+      <div class="sidebar-foot"><span class="dot"></span> 本机工作空间<p>你创建角色，经历逐渐积累。<br>数据保存在当前设备。</p><span class="version">WORKBENCH · 0.3</span></div>
+    </aside>
+    <button id="backdrop" class="backdrop" aria-label="收起菜单" hidden></button>
+    <div class="main-shell">
+      <header class="topbar"><button id="menu" class="icon-button mobile-only" aria-label="展开菜单" aria-controls="sidebar" aria-expanded="false">☰</button><span class="top-label">AGENT / CONSOLE</span><div class="header-actions"><span id="connection" class="badge">未连接运行端</span><button id="refresh" class="text-button">刷新</button><button id="logout" class="text-button">退出</button></div></header>
+      <main id="content" tabindex="-1"></main>
+      <footer>本地记录 · 明确来源 · 独立配置</footer>
+    </div>
+  </div>
+  <div id="login" class="login-overlay" hidden>
+    <form id="login-form" class="login-card"><span class="brand-icon" aria-hidden="true">a</span><div class="eyebrow">YOUR AGENT WORKSPACE</div><h1>打开你的工作空间</h1><p>用自己的设定，创建自己的 Agent。</p><label for="login-key">本机访问密钥</label><input id="login-key" type="password" autocomplete="current-password" required><button class="button primary" type="submit">进入控制台 <span aria-hidden="true">↗</span></button><p id="login-error" class="error" role="alert"></p><p class="small muted">首次使用时，在启动终端提示的位置打开 access-key.txt。密钥由本机生成。</p></form>
+  </div>
+  <dialog id="preview"><form id="commit-form"><div class="dialog-heading"><div><div class="eyebrow">REVIEW CHANGES</div><h2>核对本次修改</h2></div><button type="button" id="close-preview" class="icon-button" aria-label="关闭">×</button></div><div id="preview-changes"></div><p class="note">保存后生成新配置版本。运行端确认读取后，首页才会显示已应用。</p><label for="commit-key">重新输入本机访问密钥</label><input id="commit-key" type="password" autocomplete="current-password" required><label class="check-row"><input id="commit-confirm" type="checkbox" required>我已核对并确认保存这些修改</label><p id="commit-error" class="error" role="alert"></p><div class="dialog-actions"><button type="button" id="cancel-preview" class="button secondary">返回编辑</button><button id="commit-button" class="button primary" type="submit">确认保存</button></div></form></dialog>
+  <dialog id="qr-login"><div class="dialog-heading"><h2>登录自己的 B站</h2><button id="qr-close" class="icon-button" aria-label="关闭扫码窗口">×</button></div><img id="qr-image" class="qr-image" alt="本次登录二维码"><p id="qr-status" role="status"></p><button id="qr-poll" class="button secondary">核对扫码账号</button><label class="check-row"><input id="qr-confirm" type="checkbox">已核对这是我授权使用的账号</label><label for="qr-key">重新输入本机访问密钥</label><input id="qr-key" type="password" autocomplete="current-password"><button id="qr-save" class="button primary spaced">确认保存到本机</button></dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>
