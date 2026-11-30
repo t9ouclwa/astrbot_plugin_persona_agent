@@ -52,7 +52,13 @@ def provider_ready(provider):
 def persona_text(scope='all'):
     role=setting('role');parts=[]
     for key,label in [('name','名称'),('pronouns','称呼与人称'),('background','背景'),('personality','性格与边界'),('speaking_style','表达习惯')]:
+        if key=='background' and not role['background_enabled']:continue
         if role[key]:parts.append(label+'：'+role[key])
+    if role['keywords']:parts.append('性格关键词：'+'、'.join(role['keywords']))
+    if role['catchphrases']:
+        parts.append('口癖只在合适的情感和语境中自然使用，不强行出现、不每句重复。情感标签描述表达方式，不证明真实经历或已经产生了某种情绪。')
+        for row in role['catchphrases']:
+            parts.append('口癖：'+row['text']+('；表达的感情：'+row['emotion'] if row['emotion'] else '')+('；适合的场景：'+row['context'] if row['context'] else ''))
     parts.extend(str(k)+'：'+str(v) for k,v in role['attributes'].items() if v)
     rules=[r for r in setting('rules',[]) if r['enabled'] and r['scope'] in {'all',scope}]
     parts.extend(r['instruction'] for r in sorted(rules,key=lambda r:-r['priority']))

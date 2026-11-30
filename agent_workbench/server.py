@@ -129,7 +129,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.boundary():
             return
         path = urlsplit(self.path).path
-        if path in {"/", "/app.js", "/style.css"}:
+        if path in {"/", "/app.js", "/style.css", "/studio.mjs", "/studio.css"}:
             file = STATIC / ("index.html" if path == "/" else path[1:])
             return self.send(200, file.read_bytes(), (mimetypes.guess_type(file)[0] or "application/octet-stream") + "; charset=utf-8")
         token, session = self.server.auth.session(self.headers.get("Cookie"))
@@ -143,6 +143,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/interests": lambda: {"items": store.interests()},
             "/api/events": lambda: {"items": store.events(parse_qs(urlsplit(self.path).query).get("kind", [""])[0])},
             "/api/audit": lambda: {"items": store.audit()},
+            "/api/providers": lambda: store.core_view('providers').get('data') or {'items':[], 'local_only':True},
         }
         from .core_reader import CoreReader
         core=CoreReader(self.server.core_data,store)

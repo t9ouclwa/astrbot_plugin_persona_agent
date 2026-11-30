@@ -405,6 +405,7 @@ class AgentWorkbench(Star):
                             finish_job(db, job, status['bvid'], 'unconfirmed' if record and record[0] == 'reserved' else 'failed', 'reading_not_completed')
 
     async def explore_idle(self):
+        if not enabled('growth'):return
         if not enabled('web_search'):
             return
         if not self.exploration.enabled():

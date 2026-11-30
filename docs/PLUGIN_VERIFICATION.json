@@ -1,9 +1,9 @@
 {
-  "version": "0.3.0",
+  "version": "0.4.0",
   "astrbot_version": "4.29.4",
   "python_version": "3.12",
-  "python_simulated_tests": 46,
-  "node_simulated_tests": 8,
+  "python_simulated_tests": 52,
+  "node_simulated_tests": 13,
   "market_zip_installed_in_empty_astrbot": true,
   "independent_of_top_level_python_package": true,
   "native_configuration_schema_loaded": true,
@@ -24,5 +24,17 @@
   "qq_test_messages": 0,
   "bilibili_test_comments": 0,
   "bilibili_test_likes": 0,
-  "temporary_astrbot_stopped_and_removed": true
+  "temporary_astrbot_stopped_and_removed": true,
+  "wizard_six_steps": true,
+  "desktop_and_mobile_390px_verified": true,
+  "wizard_fill_preview_save_reload": true,
+  "plain_function_labels": true,
+  "personality_keywords_and_emotional_catchphrases": true,
+  "optional_background": true,
+  "independent_memory_emotion_interest_controls": true,
+  "learning_switches_enforced_in_runtime": true,
+  "disabled_learning_preserves_existing_data": true,
+  "legacy_native_json_config_migrated": true,
+  "wizard_assets_loaded_in_empty_astrbot": true,
+  "provider_picker_local_metadata_only": true
 }

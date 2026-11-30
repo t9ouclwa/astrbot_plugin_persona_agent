@@ -2,7 +2,7 @@ name: astrbot_plugin_persona_agent
 display_name: Persona Agent · 自定义人格助手
 short_desc: 自定义人格、记忆与情绪，可选B站，费用和token独立控制
 desc: 可配置人格与规则的完整 Agent。包含长期记忆、情绪、日程、搜索、可选B站和插件控制台；费用预算与每日token上限分别开关。默认模拟、暂停，功能关闭，不内置角色、账号或记忆。
-version: 0.3.0
+version: 0.4.0
 author: t9ouclwa
 repo: https://github.com/t9ouclwa/astrbot_plugin_persona_agent
 astrbot_version: ">=4.29.4,<4.30"

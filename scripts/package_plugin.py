@@ -11,12 +11,14 @@ from scripts.package_source import sources
 
 def generated(root=ROOT):
     html=(root/'agent_workbench/static/index.html').read_text()
-    html=html.replace('href="/style.css"','href="./style.css"').replace('src="/app.js" defer','src="./app.js" type="module"')
-    return {'main.py':render_entry(root/'agent_workbench/runtime_plugin/main.py').encode(),
+    html=html.replace('href="/style.css"','href="./style.css"').replace('href="/studio.css"','href="./studio.css"').replace('src="/app.js"','src="./app.js"')
+    generated={'main.py':render_entry(root/'agent_workbench/runtime_plugin/main.py').encode(),
         '_conf_schema.json':(json.dumps(schema(),ensure_ascii=False,indent=2)+'\n').encode(),
         'views/console/index.html':html.encode(),
         'views/console/app.js':(root/'agent_workbench/static/app.js').read_bytes(),
         'views/console/style.css':(root/'agent_workbench/static/style.css').read_bytes()}
+    for name in ('studio.mjs','studio.css'):generated['views/console/'+name]=(root/'agent_workbench/static'/name).read_bytes()
+    return generated
 
 
 def materialize(check=False,root=ROOT):

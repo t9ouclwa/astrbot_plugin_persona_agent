@@ -9,13 +9,14 @@ FEATURES = {
     "memory": "长期记忆", "emotion": "情绪变化", "schedule": "日程安排",
     "web_search": "联网搜索", "bilibili": "B站浏览", "qq": "QQ 接入",
     "proactive": "主动聊天", "comments": "B站评论", "likes": "B站点赞",
-    "diary": "日记", "growth": "成长与认知", "voice": "语音理解", "scheduled_command": "定时平台指令",
+    "diary": "日记", "growth": "自己的兴趣与看法", "voice": "语音理解", "scheduled_command": "定时平台指令",
     "followup": "补充回复",
 }
 SCOPES = {"all": "全部会话", "private": "私聊", "group": "群聊"}
 DEFAULT_CONFIG = {
     "schema_version": 2,
-    "role": {"name": "", "pronouns": "", "background": "", "personality": "", "speaking_style": "", "aliases": [], "attributes": {}, "topic_aliases": {}},
+    "role": {"name": "", "pronouns": "", "background": "", "background_enabled": False,
+             "personality": "", "keywords": [], "catchphrases": [], "speaking_style": "", "aliases": [], "attributes": {}, "topic_aliases": {}},
     "rules": [],
     "features": {key: False for key in FEATURES},
     "model": {"provider": "", "name": "", "base_url": "", "api_key_env": "AGENT_MODEL_API_KEY",
@@ -67,6 +68,17 @@ def validate(value):
     exact_keys(out["role"], DEFAULT_CONFIG["role"], "角色")
     for key in ("name", "pronouns", "background", "personality", "speaking_style"):
         out["role"][key] = text(out["role"][key], 120 if key in {"name", "pronouns"} else 8000, "角色" + key)
+    role=out['role']
+    if type(role['background_enabled']) is not bool:raise ValueError('背景设定开关需要是布尔值')
+    if not isinstance(role['keywords'],list) or len(role['keywords'])>20:raise ValueError('性格关键词最多20个')
+    role['keywords']=[text(word,40,'性格关键词',True) for word in role['keywords']]
+    if len(set(role['keywords']))!=len(role['keywords']):raise ValueError('性格关键词不能重复')
+    if not isinstance(role['catchphrases'],list) or len(role['catchphrases'])>16:raise ValueError('口癖最多16条')
+    for row in role['catchphrases']:
+        exact_keys(row,{'text','emotion','context'},'口癖')
+        row['text']=text(row['text'],200,'口癖内容',True)
+        row['emotion']=text(row['emotion'],80,'口癖表达的感情')
+        row['context']=text(row['context'],300,'口癖适合的场景')
     exact_keys(out["features"], FEATURES, "功能")
     if any(type(v) is not bool for v in out["features"].values()):
         raise ValueError("功能开关需要是布尔值")
@@ -143,6 +155,8 @@ def upgrade(value):
     for key, old in value.items():
         if isinstance(old, dict) and isinstance(result.get(key), dict):result[key].update(old)
         else:result[key]=old
+    if isinstance(value.get('role'),dict) and 'background_enabled' not in value['role']:
+        result['role']['background_enabled']=bool(value['role'].get('background','').strip())
     result['schema_version']=2
     return validate(result)
 

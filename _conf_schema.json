@@ -18,10 +18,49 @@
         "description": "背景设定",
         "default": ""
       },
+      "background_enabled": {
+        "type": "bool",
+        "description": "使用背景人设（可关闭）",
+        "default": false
+      },
       "personality": {
         "type": "text",
         "description": "性格与交往边界",
         "default": ""
+      },
+      "keywords": {
+        "type": "list",
+        "description": "性格关键词",
+        "default": [],
+        "items_type": "string"
+      },
+      "catchphrases": {
+        "type": "template_list",
+        "description": "口癖与表达的感情",
+        "default": [],
+        "templates": {
+          "phrase": {
+            "name": "口癖与表达的感情",
+            "display_item": "text",
+            "items": {
+              "text": {
+                "type": "string",
+                "description": "常说的话",
+                "default": ""
+              },
+              "emotion": {
+                "type": "string",
+                "description": "这句话表达的感情",
+                "default": ""
+              },
+              "context": {
+                "type": "string",
+                "description": "什么时候适合说（可留空）",
+                "default": ""
+              }
+            }
+          }
+        }
       },
       "speaking_style": {
         "type": "text",
@@ -35,27 +74,66 @@
         "items_type": "string"
       },
       "attributes": {
-        "type": "text",
+        "type": "dict",
         "description": "role.attributes",
-        "default": "{}",
-        "editor_mode": true,
-        "editor_language": "json"
+        "items": {},
+        "default": {}
       },
       "topic_aliases": {
-        "type": "text",
+        "type": "dict",
         "description": "role.topic_aliases",
-        "default": "{}",
-        "editor_mode": true,
-        "editor_language": "json"
+        "items": {},
+        "default": {}
       }
     }
   },
   "rules": {
-    "type": "text",
-    "description": "行为规则（JSON；也可在插件控制台逐条编辑）",
-    "default": "[]",
-    "editor_mode": true,
-    "editor_language": "json"
+    "type": "template_list",
+    "description": "行为规则",
+    "default": [],
+    "templates": {
+      "rule": {
+        "name": "行为规则",
+        "display_item": "name",
+        "items": {
+          "name": {
+            "type": "string",
+            "description": "名称（可留空）",
+            "default": ""
+          },
+          "scope": {
+            "type": "string",
+            "description": "适用范围",
+            "default": "all",
+            "options": [
+              "all",
+              "private",
+              "group"
+            ]
+          },
+          "priority": {
+            "type": "int",
+            "description": "优先级",
+            "default": 50,
+            "slider": {
+              "min": 0,
+              "max": 100,
+              "step": 1
+            }
+          },
+          "instruction": {
+            "type": "text",
+            "description": "规则内容",
+            "default": ""
+          },
+          "enabled": {
+            "type": "bool",
+            "description": "启用这条规则",
+            "default": true
+          }
+        }
+      }
+    }
   },
   "features": {
     "type": "object",
@@ -114,7 +192,7 @@
       },
       "growth": {
         "type": "bool",
-        "description": "成长与认知",
+        "description": "自己的兴趣与看法",
         "default": false
       },
       "voice": {
@@ -179,11 +257,10 @@
         "default": 0
       },
       "extra_body": {
-        "type": "text",
+        "type": "dict",
         "description": "model.extra_body",
-        "default": "{}",
-        "editor_mode": true,
-        "editor_language": "json"
+        "items": {},
+        "default": {}
       },
       "image_tokens_per_image": {
         "type": "int",
@@ -254,11 +331,10 @@
         "default": "Agent 控制台"
       },
       "group_aliases": {
-        "type": "text",
+        "type": "dict",
         "description": "console.group_aliases",
-        "default": "{}",
-        "editor_mode": true,
-        "editor_language": "json"
+        "items": {},
+        "default": {}
       }
     }
   },
@@ -317,18 +393,366 @@
     }
   },
   "schedule": {
-    "type": "text",
-    "description": "日程高级配置（JSON）",
-    "default": "{\n  \"timezone\": \"UTC\",\n  \"week\": {\n    \"0\": [],\n    \"1\": [],\n    \"2\": [],\n    \"3\": [],\n    \"4\": [],\n    \"5\": [],\n    \"6\": []\n  },\n  \"routines\": [],\n  \"default_location\": \"\",\n  \"activity_templates\": []\n}",
-    "editor_mode": true,
-    "editor_language": "json"
+    "type": "object",
+    "description": "日程安排",
+    "items": {
+      "timezone": {
+        "type": "string",
+        "description": "schedule.timezone",
+        "default": "UTC"
+      },
+      "week": {
+        "type": "object",
+        "description": "schedule.week",
+        "items": {
+          "0": {
+            "type": "template_list",
+            "description": "schedule.week.0",
+            "default": [],
+            "templates": {
+              "block": {
+                "name": "schedule.week.0",
+                "display_item": "name",
+                "items": {
+                  "name": {
+                    "type": "string",
+                    "description": "schedule.week.0.name",
+                    "default": ""
+                  },
+                  "start": {
+                    "type": "string",
+                    "description": "schedule.week.0.start",
+                    "default": "09:00"
+                  },
+                  "end": {
+                    "type": "string",
+                    "description": "schedule.week.0.end",
+                    "default": "10:00"
+                  }
+                }
+              }
+            }
+          },
+          "1": {
+            "type": "template_list",
+            "description": "schedule.week.1",
+            "default": [],
+            "templates": {
+              "block": {
+                "name": "schedule.week.1",
+                "display_item": "name",
+                "items": {
+                  "name": {
+                    "type": "string",
+                    "description": "schedule.week.1.name",
+                    "default": ""
+                  },
+                  "start": {
+                    "type": "string",
+                    "description": "schedule.week.1.start",
+                    "default": "09:00"
+                  },
+                  "end": {
+                    "type": "string",
+                    "description": "schedule.week.1.end",
+                    "default": "10:00"
+                  }
+                }
+              }
+            }
+          },
+          "2": {
+            "type": "template_list",
+            "description": "schedule.week.2",
+            "default": [],
+            "templates": {
+              "block": {
+                "name": "schedule.week.2",
+                "display_item": "name",
+                "items": {
+                  "name": {
+                    "type": "string",
+                    "description": "schedule.week.2.name",
+                    "default": ""
+                  },
+                  "start": {
+                    "type": "string",
+                    "description": "schedule.week.2.start",
+                    "default": "09:00"
+                  },
+                  "end": {
+                    "type": "string",
+                    "description": "schedule.week.2.end",
+                    "default": "10:00"
+                  }
+                }
+              }
+            }
+          },
+          "3": {
+            "type": "template_list",
+            "description": "schedule.week.3",
+            "default": [],
+            "templates": {
+              "block": {
+                "name": "schedule.week.3",
+                "display_item": "name",
+                "items": {
+                  "name": {
+                    "type": "string",
+                    "description": "schedule.week.3.name",
+                    "default": ""
+                  },
+                  "start": {
+                    "type": "string",
+                    "description": "schedule.week.3.start",
+                    "default": "09:00"
+                  },
+                  "end": {
+                    "type": "string",
+                    "description": "schedule.week.3.end",
+                    "default": "10:00"
+                  }
+                }
+              }
+            }
+          },
+          "4": {
+            "type": "template_list",
+            "description": "schedule.week.4",
+            "default": [],
+            "templates": {
+              "block": {
+                "name": "schedule.week.4",
+                "display_item": "name",
+                "items": {
+                  "name": {
+                    "type": "string",
+                    "description": "schedule.week.4.name",
+                    "default": ""
+                  },
+                  "start": {
+                    "type": "string",
+                    "description": "schedule.week.4.start",
+                    "default": "09:00"
+                  },
+                  "end": {
+                    "type": "string",
+                    "description": "schedule.week.4.end",
+                    "default": "10:00"
+                  }
+                }
+              }
+            }
+          },
+          "5": {
+            "type": "template_list",
+            "description": "schedule.week.5",
+            "default": [],
+            "templates": {
+              "block": {
+                "name": "schedule.week.5",
+                "display_item": "name",
+                "items": {
+                  "name": {
+                    "type": "string",
+                    "description": "schedule.week.5.name",
+                    "default": ""
+                  },
+                  "start": {
+                    "type": "string",
+                    "description": "schedule.week.5.start",
+                    "default": "09:00"
+                  },
+                  "end": {
+                    "type": "string",
+                    "description": "schedule.week.5.end",
+                    "default": "10:00"
+                  }
+                }
+              }
+            }
+          },
+          "6": {
+            "type": "template_list",
+            "description": "schedule.week.6",
+            "default": [],
+            "templates": {
+              "block": {
+                "name": "schedule.week.6",
+                "display_item": "name",
+                "items": {
+                  "name": {
+                    "type": "string",
+                    "description": "schedule.week.6.name",
+                    "default": ""
+                  },
+                  "start": {
+                    "type": "string",
+                    "description": "schedule.week.6.start",
+                    "default": "09:00"
+                  },
+                  "end": {
+                    "type": "string",
+                    "description": "schedule.week.6.end",
+                    "default": "10:00"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "routines": {
+        "type": "template_list",
+        "description": "schedule.routines",
+        "default": [],
+        "templates": {
+          "routine": {
+            "name": "schedule.routines",
+            "display_item": "label",
+            "items": {
+              "start": {
+                "type": "string",
+                "description": "schedule.routines.start",
+                "default": "09:00"
+              },
+              "end": {
+                "type": "string",
+                "description": "schedule.routines.end",
+                "default": "10:00"
+              },
+              "kind": {
+                "type": "string",
+                "description": "schedule.routines.kind",
+                "default": "free"
+              },
+              "label": {
+                "type": "string",
+                "description": "schedule.routines.label",
+                "default": ""
+              },
+              "location": {
+                "type": "string",
+                "description": "schedule.routines.location",
+                "default": ""
+              }
+            }
+          }
+        }
+      },
+      "default_location": {
+        "type": "string",
+        "description": "schedule.default_location",
+        "default": ""
+      },
+      "activity_templates": {
+        "type": "template_list",
+        "description": "schedule.activity_templates",
+        "default": [],
+        "templates": {
+          "activity": {
+            "name": "schedule.activity_templates",
+            "display_item": "label",
+            "items": {
+              "id": {
+                "type": "string",
+                "description": "schedule.activity_templates.id",
+                "default": ""
+              },
+              "pattern": {
+                "type": "string",
+                "description": "schedule.activity_templates.pattern",
+                "default": ""
+              },
+              "label": {
+                "type": "string",
+                "description": "schedule.activity_templates.label",
+                "default": ""
+              },
+              "location": {
+                "type": "string",
+                "description": "schedule.activity_templates.location",
+                "default": ""
+              },
+              "minutes": {
+                "type": "int",
+                "description": "schedule.activity_templates.minutes",
+                "default": 30
+              }
+            }
+          }
+        }
+      }
+    }
   },
   "emotion": {
-    "type": "text",
-    "description": "情绪基线与恢复参数（JSON）",
-    "default": "{\n  \"baseline\": {\n    \"mood\": 0.0,\n    \"energy\": 0.5,\n    \"curiosity\": 0.5,\n    \"stress\": 0.0,\n    \"confidence\": 0.5\n  },\n  \"recovery_seconds\": {\n    \"mood\": 7200,\n    \"energy\": 10800,\n    \"curiosity\": 7200,\n    \"stress\": 7200,\n    \"confidence\": 10800\n  }\n}",
-    "editor_mode": true,
-    "editor_language": "json"
+    "type": "object",
+    "description": "情绪基线与恢复参数",
+    "items": {
+      "baseline": {
+        "type": "object",
+        "description": "emotion.baseline",
+        "items": {
+          "mood": {
+            "type": "float",
+            "description": "emotion.baseline.mood",
+            "default": 0.0
+          },
+          "energy": {
+            "type": "float",
+            "description": "emotion.baseline.energy",
+            "default": 0.5
+          },
+          "curiosity": {
+            "type": "float",
+            "description": "emotion.baseline.curiosity",
+            "default": 0.5
+          },
+          "stress": {
+            "type": "float",
+            "description": "emotion.baseline.stress",
+            "default": 0.0
+          },
+          "confidence": {
+            "type": "float",
+            "description": "emotion.baseline.confidence",
+            "default": 0.5
+          }
+        }
+      },
+      "recovery_seconds": {
+        "type": "object",
+        "description": "emotion.recovery_seconds",
+        "items": {
+          "mood": {
+            "type": "int",
+            "description": "emotion.recovery_seconds.mood",
+            "default": 7200
+          },
+          "energy": {
+            "type": "int",
+            "description": "emotion.recovery_seconds.energy",
+            "default": 10800
+          },
+          "curiosity": {
+            "type": "int",
+            "description": "emotion.recovery_seconds.curiosity",
+            "default": 7200
+          },
+          "stress": {
+            "type": "int",
+            "description": "emotion.recovery_seconds.stress",
+            "default": 7200
+          },
+          "confidence": {
+            "type": "int",
+            "description": "emotion.recovery_seconds.confidence",
+            "default": 10800
+          }
+        }
+      }
+    }
   },
   "bilibili": {
     "type": "object",
@@ -392,17 +816,60 @@
     }
   },
   "scheduled_command": {
-    "type": "text",
+    "type": "object",
     "description": "scheduled_command",
-    "default": "{\n  \"group_id\": \"\",\n  \"command\": \"\",\n  \"start\": \"\",\n  \"end\": \"\"\n}",
-    "editor_mode": true,
-    "editor_language": "json"
+    "items": {
+      "group_id": {
+        "type": "string",
+        "description": "scheduled_command.group_id",
+        "default": ""
+      },
+      "command": {
+        "type": "string",
+        "description": "scheduled_command.command",
+        "default": ""
+      },
+      "start": {
+        "type": "string",
+        "description": "scheduled_command.start",
+        "default": ""
+      },
+      "end": {
+        "type": "string",
+        "description": "scheduled_command.end",
+        "default": ""
+      }
+    }
   },
   "memory": {
-    "type": "text",
-    "description": "记忆整理参数（JSON）",
-    "default": "{\n  \"share_private_low_risk\": false,\n  \"max_inject\": 8,\n  \"extract_interval_seconds\": 300,\n  \"extract_message_count\": 8,\n  \"extract_idle_seconds\": 120\n}",
-    "editor_mode": true,
-    "editor_language": "json"
+    "type": "object",
+    "description": "关于长期记忆",
+    "items": {
+      "share_private_low_risk": {
+        "type": "bool",
+        "description": "允许共享已明确公开的低风险偏好",
+        "default": false
+      },
+      "max_inject": {
+        "type": "int",
+        "description": "每次最多参考的长期记忆条数",
+        "default": 8
+      },
+      "extract_interval_seconds": {
+        "type": "int",
+        "description": "记忆整理间隔／秒",
+        "default": 300
+      },
+      "extract_message_count": {
+        "type": "int",
+        "description": "整理前积累的消息数",
+        "default": 8
+      },
+      "extract_idle_seconds": {
+        "type": "int",
+        "description": "聊天空闲多久后整理／秒",
+        "default": 120
+      }
+    }
   }
 }

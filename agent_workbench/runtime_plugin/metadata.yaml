@@ -1,6 +1,6 @@
 name: astrbot_plugin_agent_workbench
 display_name: Agent Workbench
 desc: 可配置人设、长期记忆、情绪、日程、兴趣、B站与本地控制台
-version: 0.3.0
+version: 0.4.0
 author: Agent Workbench contributors
 astrbot_version: ">=4.29.4,<4.30"

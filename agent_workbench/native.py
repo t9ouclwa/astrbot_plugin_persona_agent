@@ -5,6 +5,8 @@ from pathlib import Path
 from .native_config import encode,decode
 from .native_console import NativeConsole
 from .store import Store,Conflict
+from .config import defaults,upgrade
+from .native_config import LEGACY_JSON_PATHS
 
 PLUGIN='astrbot_plugin_persona_agent'
 
@@ -30,7 +32,9 @@ class NativeInstallation:
         from .runtime_plugin.workbench import set_paths
         set_paths(self.core,self.workbench)
         self.store=Store(self.workbench);self.state=self.root/'native-form.json'
-        self.previous=json.loads(self.state.read_text()) if self.state.is_file() else None
+        previous=json.loads(self.state.read_text()) if self.state.is_file() else None
+        self.migrating_form=bool(previous is not None and 'keywords' not in previous.get('role',{}))
+        self.previous=upgrade(previous) if previous is not None else None
         self.sync();self.console=NativeConsole(self.store,self.core)
         self.plugin=None
 
@@ -39,6 +43,17 @@ class NativeInstallation:
             incoming=decode(self.raw,check=False)
             for attempt in range(3):
                 snap=self.store.snapshot();candidate=deepcopy(snap['config'])
+                if self.migrating_form:
+                    def read(value,path):
+                        for part in path.split('.'):value=value[part]
+                        return value
+                    def write(value,path,new):
+                        parts=path.split('.')
+                        for part in parts[:-1]:value=value[part]
+                        value[parts[-1]]=deepcopy(new)
+                    for path in LEGACY_JSON_PATHS:
+                        if read(incoming,path)==read(defaults(),path):write(incoming,path,read(candidate,path))
+                    incoming['role']['background_enabled']=candidate['role']['background_enabled']
                 before=self.previous if self.previous is not None else snap['config']
                 candidate=merge_changed(before,incoming,candidate)
                 ident=candidate['connections']['provider_id']
@@ -55,6 +70,7 @@ class NativeInstallation:
                 self.raw.clear();self.raw.update(encoded)
                 if hasattr(self.raw,'save_config'):self.raw.save_config()
             self.previous=candidate
+            self.migrating_form=False
             payload=json.dumps(candidate,ensure_ascii=False,indent=2)+'\n'
             if not self.state.is_file() or self.state.read_text()!=payload:
                 temp=self.state.with_suffix('.tmp');temp.write_text(payload);temp.chmod(0o600);temp.replace(self.state)
@@ -73,6 +89,9 @@ class NativeInstallation:
             if not isinstance(data,dict):return error_response('请求内容需要是对象')
             path=data.get('path','');body=data.get('body',{})
         if not isinstance(path,str):return error_response('接口路径不正确')
+        if request.method=='GET' and path=='/api/providers':
+            from .providers import provider_catalog
+            return json_response(provider_catalog(self.context))
         status,value=await asyncio.to_thread(self.console.dispatch,request.username,request.method,path,body)
         if status>=400:return error_response(value.get('error','操作失败'),status_code=status)
         if request.method=='POST' and path=='/api/config/commit' and status==200:

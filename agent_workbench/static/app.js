@@ -1,11 +1,12 @@
+import {installStudio,splitWords} from './studio.mjs';
 'use strict';
 const $ = (q, root = document) => root.querySelector(q);
 const $$ = (q, root = document) => [...root.querySelectorAll(q)];
 const h = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const copy = value => JSON.parse(JSON.stringify(value));
 const state = {csrf:'', config:null, revision:0, saved:null, meta:null, overview:null, dirty:false, view:'overview', generation:0, preview:null};
-const titles = {overview:['WORKSPACE OVERVIEW','总览','在这里连接角色设定、真实经历与日常行动。'], character:['CHARACTER & RULES','角色与规则','从空白开始定义角色。规则可以按私聊、群聊分别配置。'], features:['CAPABILITIES & BUDGET','功能与预算','按需启用功能，并设置同一份每日费用额度。'], memories:['MEMORY & CURIOSITY','记忆与兴趣','只展示运行端实际保存的记录，保留内容来源。'], events:['ACTIVITY JOURNAL','行为记录','查看实际执行过的行动。展开标题，阅读完整记录。'], settings:['MODEL & SETTINGS','模型与设置','连接自己的模型，设置工作空间名称和显示别名。']};
-const fieldLabels = {'role.name':'角色名称','role.pronouns':'称呼与人称','role.background':'角色背景','role.personality':'性格与边界','role.speaking_style':'表达习惯','rules':'行为规则','model.provider':'模型提供方','model.name':'模型名称','model.base_url':'接口地址','model.api_key_env':'密钥环境变量名','model.supports_images':'图像能力','model.input_per_million':'输入价格','model.cached_input_per_million':'缓存输入价格','model.output_per_million':'输出价格','budget.daily_limit':'每日共用预算','budget.timezone':'预算时区','budget.max_context_tokens':'上下文上限','budget.max_tool_calls':'工具调用上限','console.title':'控制台名称','console.group_aliases':'群显示别名'};
+const titles = {overview:['WORKSPACE OVERVIEW','总览','查看运行状态、用量和最近记录。'], character:['CHARACTER & RULES','角色与规则','从空白开始定义角色。规则可以按私聊、群聊分别配置。'], features:['CAPABILITIES & BUDGET','功能与预算','按需启用功能，并设置同一份每日费用额度。'], memories:['MEMORY & CURIOSITY','记忆与兴趣','只展示运行端实际保存的记录，保留内容来源。'], events:['ACTIVITY JOURNAL','行为记录','查看实际执行过的行动。展开标题，阅读完整记录。'], settings:['MODEL & SETTINGS','模型与设置','连接自己的模型，设置工作空间名称和显示别名。']};
+const fieldLabels = {'role.name':'角色名称','role.pronouns':'称呼与人称','role.background':'角色背景','role.personality':'性格与边界','role.speaking_style':'表达习惯','role.background_enabled':'使用背景人设','role.keywords':'性格关键词','role.catchphrases':'口癖与表达的感情','budget.cost_limit_enabled':'每日费用限制','budget.token_limit_enabled':'每日 token 限制','budget.daily_token_limit':'每日 token 上限','rules':'行为规则','model.provider':'模型提供方','connections.provider_id':'AstrBot 模型连接','model.name':'模型名称','model.base_url':'接口地址','model.api_key_env':'密钥环境变量名','model.supports_images':'图像能力','model.input_per_million':'输入价格','model.cached_input_per_million':'缓存输入价格','model.output_per_million':'输出价格','budget.daily_limit':'每日共用预算','budget.timezone':'预算时区','budget.max_context_tokens':'上下文上限','budget.max_tool_calls':'工具调用上限','console.title':'控制台名称','console.group_aliases':'群显示别名'};
 const bridge=window.AstrBotPluginView||window.AstrBotPluginPage;
 let toastTimer;
 
@@ -32,7 +33,8 @@ function textarea(path,label,help='') { return `<div class="field wide"><label f
 function flag(path,label) { return `<label class="toggle-row"><span>${h(label)}</span><input data-bind="${h(path)}" type="checkbox" ${get(path)?'checked':''} aria-label="${h(label)}"></label>`; }
 function markDirty() { state.dirty=true;$$('.save-button').forEach(b=>b.textContent='预览并保存'); }
 function capture(el) {
-  let value=el.type==='checkbox'?el.checked:el.type==='number'?Number(el.value):el.value;
+  let value=el.type==='checkbox'?el.checked:['number','range'].includes(el.type)||el.dataset.number?Number(el.value):el.value;
+  if(el.dataset.words)value=splitWords(el.value);
   if(el.dataset.json)value=JSON.parse(el.value);
   if(el.dataset.bind)set(el.dataset.bind,value);
   if(el.dataset.rule!==undefined)state.config.rules[Number(el.dataset.rule)][el.dataset.key]=value;
@@ -46,7 +48,7 @@ function connection() {
 }
 function heading() {
   const [eyebrow,title,subtitle]=titles[state.view];
-  return `<div class="page-heading"><div><div class="eyebrow">${h(eyebrow)}</div><h1>${h(title)}</h1><p>${h(subtitle)}</p></div>${['character','features','settings'].includes(state.view)?'<button class="button primary save-button" data-action="preview">预览并保存</button>':''}</div>`;
+  return `<div class="page-heading"><div><div class="eyebrow">${h(eyebrow)}</div><h1>${h(title)}</h1>${subtitle?`<p>${h(subtitle)}</p>`:''}</div>${['character','features','settings'].includes(state.view)?'<button class="button primary save-button" data-action="preview">预览并保存</button>':''}</div>`;
 }
 function showBrand() { document.title=state.config.console.title;$('#brand-title').textContent=state.config.console.title; }
 function configLabel(path) {
@@ -57,7 +59,7 @@ function configLabel(path) {
 function formatValue(value) {
   if(value===null||value==='')return '未填写';
   if(typeof value==='boolean')return value?'开启':'关闭';
-  if(Array.isArray(value))return value.length?value.map(r=>r&&typeof r==='object'&&r.instruction?`${r.enabled?'启用':'停用'} · ${r.name}\n${state.meta.scopes[r.scope]} · 优先级 ${r.priority}\n${r.instruction}`:String(r)).join('\n\n'):'暂无规则';
+  if(Array.isArray(value))return value.length?value.map(r=>r&&typeof r==='object'&&r.instruction?`${r.enabled?'启用':'停用'} · ${r.name}\n${state.meta.scopes[r.scope]} · 优先级 ${r.priority}\n${r.instruction}`:r&&typeof r==='object'&&r.text?`${r.text}${r.emotion?'（'+r.emotion+'）':''}${r.context?' · '+r.context:''}`:String(r)).join('\n\n'):'未设置';
   if(typeof value==='object')return Object.entries(value).map(([k,v])=>`${k}：${v}`).join('\n')||'未填写';
   return String(value);
 }
@@ -68,22 +70,15 @@ function diffMarkup(changes) {
 const renderers={
   async overview() {
     const o=state.overview,b=o.budget;const online=o.runtimes.find(r=>r.online);
-    const metrics=[['今日费用',`¥ ${money(b.used_micro)}`,`每日额度 ¥ ${money(b.limit_micro)}`],['保留的记忆',o.counts.memories,'由运行端记录并注明来源'],['产生的兴趣',o.counts.interests,'从真实经历中逐渐积累'],['行动记录',o.counts.events,'展开可查看内容与来源']];
+    const metrics=[['今日费用',`¥ ${money(b.used_micro)}`,b.cost_limit_enabled?`每日额度 ¥ ${money(b.limit_micro)}`:'未设每日金额上限'],['保留的记忆',o.counts.memories,'由运行端记录并注明来源'],['产生的兴趣',o.counts.interests,'从真实经历中逐渐积累'],['行动记录',o.counts.events,'展开可查看内容与来源']];
     const capabilities=Object.entries(state.meta.features).map(([k,label])=>{
       const enabled=state.config.features[k],available=!!online?.status.capabilities[k];
       return `<div class="rule-line"><span>${h(label)}</span><span>${enabled?(available?'已接入 · 可用':'已配置 · 等待接入'):'未启用'}</span></div>`;
     }).join('');
     const runtime=online?`<div class="state-orbit" aria-hidden="true"></div><div class="eyebrow">RUNTIME CONNECTED</div><div class="status-title">${h(state.config.role.name||'角色尚未命名')}</div><p class="muted small">${online.config_applied?'当前配置已由运行端确认。':'新配置已保存，正在等待运行端确认。'}</p><div class="rule-line"><span>运行状态</span><span>${h(({idle:'空闲',chatting:'聊天中',browsing:'浏览视频中',searching:'搜索中',paused:'已暂停',error:'需要检查'})[online.status.activity]||'未知')}</span></div><div class="rule-line"><span>最近连接</span><span>${h(date(online.seen))}</span></div>`:
-      `<div class="state-orbit" aria-hidden="true"></div><div class="eyebrow">READY WHEN YOU ARE</div><div class="status-title">${state.config.role.name?h(state.config.role.name):'从一份空白角色开始'}</div><p class="muted small">${o.runtimes.length?'运行端暂时离线，现有记录仍可查看。':'工作空间已经准备好。配置自己的角色后，再连接 Agent 运行端。'}</p><div class="note">${o.runtimes.length?'配置的保存与运行端的实际执行分别记录。':'当前没有导入角色设定、聊天记录或账号数据。'}</div><a class="mini-link" href="#character">编辑角色与规则 ↗</a>`;
+      `<div class="state-orbit" aria-hidden="true"></div><div class="eyebrow">RUNTIME STATUS</div><div class="status-title">${state.config.role.name?h(state.config.role.name):'尚未配置角色'}</div><p class="muted small">${o.runtimes.length?'运行端暂时离线，现有记录仍可查看。':'运行端尚未连接。可先保存配置。'}</p><div class="note">${o.runtimes.length?'配置的保存与运行端的实际执行分别记录。':'运行端连接后才会执行已开启的功能。'}</div><a class="mini-link" href="#character">编辑角色与规则 ↗</a>`;
     const budget=`<div class="card-body"><div class="eyebrow">SHARED DAILY BUDGET</div><div class="budget-value">¥ ${money(b.used_micro)}<small>${b.cost_limit_enabled?'/ ¥ '+money(b.limit_micro):'费用限制已关闭'}</small></div><progress aria-label="今日预算使用比例" value="${b.used_micro}" max="${Math.max(1,b.limit_micro)}"></progress><div class="rule-line"><span>今日 token（含预留）</span><span>${Number(b.tokens.used).toLocaleString()}${b.token_limit_enabled?' / '+Number(b.daily_token_limit).toLocaleString():' · 限制已关闭'}</span></div><div class="rule-line"><span>预算日期</span><span>${h(b.day)} · ${h(b.timezone)}</span></div><p class="small muted no-margin">仅统计运行端实际写入的费用记录。运行端在付费调用前预留费用，实际用量返回后结算。</p></div>`;
     return `<div class="grid stats">${metrics.map(([label,value,note])=>`<section class="card stat"><div class="stat-label">${label}</div><div class="stat-value">${value}</div><small>${h(note)}</small></section>`).join('')}</div><div class="grid two-col"><div class="grid">${card('当前状态',`<div class="card-body">${runtime}</div>`,`<span class="badge">配置版本 ${o.revision}</span>`)}${card('费用与额度',budget)}</div>${card('功能连接',`<div class="card-body">${capabilities}<p class="note spaced">开关决定是否允许使用；“可用”需要运行端确认能力已接入。</p></div>`)}</div>`;
-  },
-  async character() {
-    const rules=state.config.rules.map((r,i)=>`<section class="rule-editor"><div class="rule-top"><label class="check-row"><input type="checkbox" data-rule="${i}" data-key="enabled" ${r.enabled?'checked':''}>启用规则</label><button class="danger-link" data-action="remove-rule" data-index="${i}">删除</button></div><div class="form-grid"><div class="field"><label for="rule-name-${i}">名称</label><input id="rule-name-${i}" data-rule="${i}" data-key="name" value="${h(r.name)}"></div><div class="field"><label for="rule-scope-${i}">适用范围</label><select id="rule-scope-${i}" data-rule="${i}" data-key="scope">${Object.entries(state.meta.scopes).map(([k,v])=>`<option value="${k}" ${r.scope===k?'selected':''}>${h(v)}</option>`).join('')}</select></div><div class="field"><label for="rule-priority-${i}">优先级</label><input id="rule-priority-${i}" type="number" min="0" max="100" data-rule="${i}" data-key="priority" value="${r.priority}"></div><div class="field wide"><label for="rule-text-${i}">规则内容</label><textarea id="rule-text-${i}" data-rule="${i}" data-key="instruction">${h(r.instruction)}</textarea></div></div></section>`).join('');
-    return `<div class="grid">${card('角色设定',`<div class="card-body"><div class="form-grid">${input('role.name','名称')}${input('role.pronouns','称呼与人称')}${textarea('role.background','背景','填写你自己创建的角色背景。')}${textarea('role.personality','性格与交往边界')}${textarea('role.speaking_style','表达习惯')}</div></div>`)}${card('行为规则',`<div class="card-body"><p class="small muted no-margin">高优先级规则先提供给运行端；相同优先级按保存顺序排列。具体语义冲突仍需要人工核对。</p>${rules||`<div class="rules-empty">${empty('还没有规则，可以从一条开始。')}</div>`}<button class="button secondary spaced" data-action="add-rule">＋ 添加规则</button></div>`,`<span class="inline-count">${state.config.rules.length} 条</span>`)}</div>`;
-  },
-  async features() {
-    return `<div class="grid equal">${card('功能开关',`<div class="card-body"><div class="toggles">${Object.entries(state.meta.features).map(([k,v])=>flag('features.'+k,v)).join('')}</div><p class="note spaced">所有功能初始关闭。评论与点赞分别控制，开启它们前需要先开启 B站功能。</p></div>`)}${card('共用预算',`<div class="card-body"><div class="form-grid">${flag('budget.cost_limit_enabled','启用每日费用限制')}${input('budget.daily_limit','每日费用上限 / 元','number','开启费用限制时，0 表示没有可用额度。')}${flag('budget.token_limit_enabled','启用每日 token 限制')}${input('budget.daily_token_limit','每日输入加输出 token 上限','number','包含缓存输入；关闭限制后仍统计用量。')}${input('budget.timezone','每日重置时区','text','使用 IANA 时区名称。')}${input('budget.max_context_tokens','单次上下文上限 / tokens','number')}${input('budget.max_tool_calls','每轮工具调用上限','number')}</div><p class="note spaced">B站浏览和后续搜索可以使用同一份每日额度。修改额度不清空已有费用记录。</p></div>`)}</div>`;
   },
   async memories() {
     const [memories,interests]=await Promise.all([api('/api/memories'),api('/api/interests')]);
@@ -97,9 +92,7 @@ const renderers={
     const auditRows=audit.items.map(r=>`<details class="record"><summary>配置版本 ${r.revision} · ${r.changes.length} 项修改</summary><div class="record-body"><div class="record-meta">${h(date(r.created))}</div>${diffMarkup(r.changes)}</div></details>`).join('');
     return `<div class="grid equal">${card('实际行动',eventRows||empty('运行端接入后，实际行动会记录在这里。'))}${card('配置修改记录',auditRows||empty('还没有保存过配置修改。'))}</div>`;
   },
-  async settings() {
-    return `<div class="grid">${card('模型连接',`<div class="card-body"><div class="form-grid">${input('model.provider','提供方')}${input('model.name','模型名称')}${input('model.base_url','兼容接口地址')}${input('model.api_key_env','密钥的环境变量名称','text','填写变量名，实际密钥在运行端本机设置。')}${input('model.input_per_million','每百万输入 token / 元','number')}${input('model.cached_input_per_million','每百万缓存输入 token / 元','number')}${input('model.output_per_million','每百万输出 token / 元','number')}<div class="field">${flag('model.supports_images','支持图像输入')}</div></div><p class="note spaced">保存模型配置不会发起测试请求。费用价格由你按照实际模型填写。</p></div>`)}${card('工作空间',`<div class="card-body"><div class="form-grid">${input('console.title','控制台名称')}<div class="field wide"><label for="group-aliases">群显示别名</label><textarea id="group-aliases" data-bind="console.group_aliases" data-json="true">${h(JSON.stringify(state.config.console.group_aliases,null,2))}</textarea><small>填写标识到显示名的 JSON 对象，初始为空。</small></div></div></div>`)}</div>`;
-  }
+
 };
 function safeLink(url) {
   if(!url)return '';
@@ -112,19 +105,10 @@ Object.assign(titles,{
   schedule:['PLAN & DIARY','日程与日记','已保存的角色安排，与有来源的实际经历分别记录。'],
   growth:['GROWTH & COGNITION','成长与认知','保留形成、修正和退回的依据。']
 });
-function jsonField(path,label,help='') {return `<div class="field wide"><label for="f-${h(path)}">${h(label)}</label><textarea class="json-input" id="f-${h(path)}" data-bind="${h(path)}" data-json="true">${h(JSON.stringify(get(path),null,2))}</textarea>${help?`<small>${h(help)}</small>`:''}</div>`;}
+
 function readable(value) {return `<pre class="readable">${h(JSON.stringify(value,null,2))}</pre>`;}
 function records(items,titleFn,bodyFn) {return items.map(r=>`<details class="record"><summary>${h(titleFn(r))}</summary><div class="record-body">${bodyFn(r)}</div></details>`).join('');}
 function snapshotNote(data) {return `<p class="small muted">${data.ready?'最近同步 '+h(date(data.updated)):'运行端尚未提供记录'}</p>`;}
-const originalSettings=renderers.settings;
-renderers.settings=async()=>await originalSettings()+card('运行端与账号',`<div class="card-body"><div class="form-grid">${flag('runtime.enabled','允许运行')}
-<div class="field"><label for="runtime-mode">运行模式</label><select id="runtime-mode" data-bind="runtime.mode"><option value="mock" ${get('runtime.mode')==='mock'?'selected':''}>模拟 · 禁止真实联网与发送</option><option value="live" ${get('runtime.mode')==='live'?'selected':''}>正式 · 按功能开关和预算执行</option></select></div>
-${input('connections.owner_id','管理者 QQ 标识')}${input('connections.bot_id','机器人 QQ 标识')}${input('connections.provider_id','AstrBot 模型提供方 ID')}
-${flag('model.pricing_confirmed','已核对模型价格')}${jsonField('connections.group_ids','允许接入的群','JSON 文本列表，初始为空。')}${jsonField('connections.private_user_ids','允许接入的私聊','管理者私聊自动包含在允许名单中。')}
-${jsonField('model.extra_body','模型附加参数','兼容接口的可选参数；不填写凭据。')}${input('model.image_tokens_per_image','每张图片预留 token','number')}
-</div><p class="note spaced">先在独立 AstrBot 管理面板配置自己的模型凭据与 OneBot 接入，再填写相同的提供方 ID、模型名和接口地址。此处不保存真实密钥。</p></div>`)+card('高级参数',`<div class="card-body"><div class="form-grid">${jsonField('role.aliases','角色别名')}${jsonField('role.attributes','角色属性')}${jsonField('role.topic_aliases','主题别名')}${jsonField('memory','记忆整理参数')}${jsonField('scheduled_command','定时平台指令','开启前填写 group_id、command 和 start/end 时间窗口。')}</div></div>`);
-const originalFeatures=renderers.features;
-renderers.features=async()=>await originalFeatures()+card('B站浏览策略',`<div class="card-body"><div class="form-grid">${flag('bilibili.automatic_enabled','自主选择浏览时段')}${flag('bilibili.mention_replies','读取并回复管理者的评论通知')}${input('bilibili.mention_uid','评论互动的 B站 UID')}${input('bilibili.like_probability','喜欢后点赞概率 / 0–1','number')}${input('bilibili.comment_probability','特别喜欢后评论概率 / 0–1','number')}${input('bilibili.frame_count','常规抽帧数 / 9 的倍数','number')}${input('bilibili.shared_frame_count','分享视频抽帧数 / 9 的倍数','number')}${input('bilibili.minimum_interval_seconds','浏览最小间隔 / 秒','number')}${input('bilibili.related_depth','相关推荐最大追看深度','number')}${input('bilibili.schedule_attempts','每日规划校验最大尝试次数','number')}${input('bilibili.schedule_retry_seconds','规划失败后重试间隔 / 秒','number')}</div><p class="note spaced">首页推荐、相关推荐、聊天引发的搜索、分享视频和评论通知共用同一预算。未知结果不会自动重发评论或重放模型调用。</p></div>`)+card('情绪与安排参数',`<div class="card-body"><div class="form-grid">${jsonField('emotion','情绪基线与恢复时间')}${jsonField('schedule','角色安排','week 为七天固定安排；routines 为日常安排；activity_templates 可自行添加。时区与地点均由你填写。')}</div></div>`);
 const dimensions={mood:'心情',energy:'精力',curiosity:'好奇',stress:'压力',confidence:'信心'};
 renderers.emotion=async()=>{
  const d=await api('/api/core/emotion'),values=d.data?.current;
@@ -180,20 +164,23 @@ $('#qr-close').addEventListener('click',()=>$('#qr-login').close());
 $('#qr-login').addEventListener('close',()=>{$('#qr-key').value='';$('#qr-confirm').checked=false;api('/api/bilibili/login',{action:'cancel'}).catch(()=>{});});
 
 async function render() {
+  const expanded=new Set($$('details[open][data-studio-detail]',$('#content')).map(el=>el.dataset.studioDetail));
   const id=++state.generation;const body=await renderers[state.view]();if(id!==state.generation)return;
   $('#content').innerHTML=heading()+body;
+  $$('details[data-studio-detail]',$('#content')).forEach(el=>el.open=expanded.has(el.dataset.studioDetail));
   $$('nav a').forEach(a=>a.classList.toggle('active',a.dataset.view===state.view));
   connection();showBrand();
 }
 async function load() {
   const [meta,snap,overview]=await Promise.all([api('/api/session'),api('/api/config'),api('/api/overview')]);
   state.meta=meta;state.csrf=meta.csrf;state.revision=snap.revision;state.config=copy(snap.config);state.saved=copy(snap.config);state.overview=overview;state.dirty=false;
-  state.view=Object.hasOwn(titles,location.hash.slice(1))?location.hash.slice(1):'overview';
+  state.view=Object.hasOwn(titles,location.hash.slice(1))?location.hash.slice(1):(studio.needsSetup(state.config)?'setup':'overview');
+  if(!location.hash)history.replaceState(null,'','#'+state.view);
   $('#login').hidden=true;await render();
 }
 async function preview() {
-  try { collect();const data=await api('/api/config/preview',{revision:state.revision,config:state.config});
-    if(!data.changes.length)return toast('配置没有变化');
+  try { collect();studio.prepare();const data=await api('/api/config/preview',{revision:state.revision,config:state.config});
+    if(!data.changes.length){if(state.view==='setup'){state.dirty=false;history.replaceState(null,'','#overview');state.view='overview';await render();return toast('先保留这份空白配置，以后可以继续调整');}return toast('配置没有变化');}
     state.preview=data.token;$('#preview-changes').innerHTML=diffMarkup(data.changes);$('#commit-key').value='';$('#commit-confirm').checked=false;$('#commit-error').textContent='';$('#preview').showModal();
   }catch(error){toast(error.message);}
 }
@@ -205,7 +192,7 @@ $('#login-form').addEventListener('submit',async event=>{
 });
 $('#commit-form').addEventListener('submit',async event=>{
   event.preventDefault();$('#commit-button').disabled=true;
-  try { await api('/api/config/commit',{token:state.preview,key:$('#commit-key').value,confirm:$('#commit-confirm').checked});$('#preview').close();await load();toast('配置已保存，等待运行端确认应用'); }
+  try { await api('/api/config/commit',{token:state.preview,key:$('#commit-key').value,confirm:$('#commit-confirm').checked});$('#preview').close();if(state.view==='setup'){state.dirty=false;history.replaceState(null,'','#overview');state.view='overview';}await load();toast('配置已保存，等待运行端确认应用'); }
   catch(error){$('#commit-error').textContent=error.message;}finally{$('#commit-key').value='';$('#commit-button').disabled=false;}
 });
 for(const id of ['close-preview','cancel-preview'])$('#'+id).addEventListener('click',()=>$('#preview').close());
@@ -248,4 +235,5 @@ $('#logout').addEventListener('click',async()=>{
 });
 setInterval(async()=>{if(!state.csrf||!['overview','memories','events','emotion','bilibili','growth','schedule'].includes(state.view)||state.dirty||!$('#login').hidden)return;try{state.overview=await api('/api/overview');if(state.overview.revision!==state.revision)await load();else if(!$('#content details[open]')&&!$('#content input:focus'))await render();else connection();}catch{}},20000);
 if(bridge){$('#logout').hidden=true;for(const id of ['commit-key','qr-key']){const el=$('#'+id);el.required=false;el.hidden=true;document.querySelector('label[for="'+id+'"]').hidden=true;}}
+const studio=installStudio({state,titles,renderers,$,$$,h,input,textarea,flag,card,empty,toast,markDirty,collect,render,preview,api});
 load().catch(error=>{if(!state.csrf)$('#login').hidden=false;else toast(error.message);});

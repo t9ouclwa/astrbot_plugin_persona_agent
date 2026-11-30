@@ -72,15 +72,27 @@ def main():
                             entry=api('/api/v1/plugins/'+PLUGIN+'/views/console',token=token)
                             content_path=entry['content_path']
                             with urllib.request.urlopen(f'http://127.0.0.1:{port}'+content_path,timeout=5) as response:
-                                html=response.read().decode();assert '角色与规则' in html and 'bridge-sdk.js' in html
+                                html=response.read().decode();assert '配置向导' in html and 'bridge-sdk.js' in html
+                            for asset in ('app.js','studio.mjs','style.css','studio.css'):
+                                url=urllib.parse.urljoin(f'http://127.0.0.1:{port}'+content_path,asset)
+                                with urllib.request.urlopen(url,timeout=5) as response:
+                                    text=response.read().decode();assert response.status==200 and '<!doctype html>' not in text.lower()
+                                    if asset=='studio.mjs':assert '人格设置' in text and '确认配置' in text
+                            providers=api(endpoint+'?path=%2Fapi%2Fproviders',token=token)
+                            assert providers=={'items':[],'local_only':True}
                             current=api(endpoint+'?path=%2Fapi%2Fconfig',token=token)
                             current['config']['console']['title']='合成安装验证'
+                            current['config']['role']['keywords']=['合成验证']
+                            current['config']['role']['catchphrases']=[{'text':'合成用语','emotion':'亲近','context':'验证场景'}]
                             draft=api(endpoint,{'path':'/api/config/preview','body':current},token)
                             api(endpoint,{'path':'/api/config/commit','body':{'token':draft['token'],'confirm':True}},token)
                             native_form=json.loads((root/f'data/config/{PLUGIN}_config.json').read_text(encoding='utf-8-sig'))
                             assert native_form['console']['title']=='合成安装验证'
+                            assert native_form['role']['keywords']==['合成验证']
+                            assert native_form['role']['catchphrases'][0]['emotion']=='亲近'
+                            assert not native_form['features']['memory'] and not native_form['runtime']['enabled']
                             assert not store.rows('SELECT id FROM budget_calls')
-                            result.update(authenticated_plugin_view=True,unauthenticated_api_denied=True,console_to_native_config_synced=True)
+                            result.update(authenticated_plugin_view=True,unauthenticated_api_denied=True,console_to_native_config_synced=True,wizard_assets_loaded=True,structured_persona_synced=True,provider_catalog_local_only=True)
                             break
                     time.sleep(.25)
                 if result is None:raise RuntimeError('市场插件加载未在预期时间内完成')
