@@ -6,6 +6,8 @@
 
 [放大查看 PDF](assets/persona-agent-architecture.pdf) · [下载可编辑 SVG](assets/persona-agent-architecture.svg)
 
+[记忆关联、B站兴趣与用量控制的小图及控制台截图](PLUGIN_FLOWS.md)
+
 ## 四条主要流程
 
 | 流程 | 实际路径 |

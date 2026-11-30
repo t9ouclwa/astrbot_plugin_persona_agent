@@ -36,6 +36,55 @@ https://github.com/t9ouclwa/astrbot_plugin_persona_agent
 
 **[完整结构图与模块说明](PLUGIN_ARCHITECTURE.md)** · **[安装与配置详解](PLUGIN_GUIDE.md)** · [模拟验证记录](PLUGIN_VERIFICATION.json)
 
+## 功能逻辑
+
+**私聊与群聊如何记住同一个人**
+
+同一个 QQ 用户使用统一身份关联记忆，每条记忆仍保留人物归属、来源会话、来源群和日期。私聊来源默认只在原私聊召回；群聊中的个人记忆按 QQ 归属，群约定限定原群。低风险偏好共享有单独开关与筛选。
+
+![私聊与群聊的身份关联、来源保存与相关召回](assets/flow-memory.png)
+
+<details>
+<summary>B站兴趣怎样变成搜索，再用于聊天</summary>
+
+视频的画面与字幕片段形成有来源的经历。开启兴趣发展后，可以围绕问题继续搜索和阅读；在聊天话题或视频引用匹配时召回。主动分享还需开启主动聊天，并满足触发条件。
+
+![视频经历、兴趣、后续搜索与聊天召回](assets/flow-bilibili.png)
+
+</details>
+
+<details>
+<summary>费用与 token 限制怎样共同生效</summary>
+
+两种每日上限可以分别关闭；同时开启时，两个条件都满足才放行。模型调用前预留，返回后按报告用量结算；未知结果保留预留并标记未确认。
+
+![每日费用和 token 的检查、预留与结算](assets/flow-budget.png)
+
+</details>
+
+[查看三张完整流程图、可编辑 SVG / PDF 和实现说明](PLUGIN_FLOWS.md)
+
+## 控制台预览
+
+截图来自独立模拟实例：人格、账号和聊天记录为空，部分功能和额度仅用于展示，并非首次安装默认值。金额和 token 数字是演示配置；未调用真实模型或发送平台消息。点击图片查看原图。
+
+| 人格设置：关键词与可选背景 | 记忆、情绪、兴趣：独立开关 |
+|---|---|
+| ![控制台人格配置向导](assets/console-persona.jpg) | ![控制台长期记忆、模拟情绪与兴趣设置](assets/console-memory.jpg) |
+
+<details>
+<summary>查看 B站设置与费用 / token 限制</summary>
+
+**B站与搜索**：浏览开关、抽帧密度、相关推荐；评论和点赞分别控制。
+
+![控制台 B站与视频理解设置](assets/console-bilibili.jpg)
+
+**模型与用量**：选择本机模型，分别设置每日费用、每日 token 上限和重置时区。
+
+![控制台模型连接与每日用量限制](assets/console-budget.jpg)
+
+</details>
+
 公开仓库包含插件源码、配置向导、控制台、依赖声明、打包脚本和模拟测试。不附带 AstrBot 本体、QQ 接入端、模型服务或账号凭据。运行数据保存在当前 AstrBot 的 `data/plugin_data/astrbot_plugin_persona_agent/`。
 
 视频分析使用可获取的画面与字幕片段；评论提交成功不等于通知必然送达。费用按填写的模型价格统计，仅覆盖本插件管理的调用。其他边界见详细说明。

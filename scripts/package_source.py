@@ -10,7 +10,11 @@ ROOT = Path(__file__).resolve().parents[1]
 TOP = {'.gitignore', 'pyproject.toml', 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'Dockerfile', 'compose.yaml', '.dockerignore', '.env.example', 'requirements-runtime.lock', 'main.py', 'metadata.yaml', '_conf_schema.json', 'requirements.txt'}
 TREES = {'agent_workbench', 'tests', 'docs', 'scripts', 'views', '.astrbot-plugin'}
 EXTENSIONS = {'.py', '.js', '.css', '.html', '.md', '.mjs', '.json', '.yaml', '.yml'}
-DOC_ASSETS = {'docs/assets/persona-agent-architecture.png', 'docs/assets/persona-agent-architecture.svg', 'docs/assets/persona-agent-architecture.pdf'}
+DOC_ASSETS = {'docs/assets/persona-agent-architecture.png', 'docs/assets/persona-agent-architecture.svg', 'docs/assets/persona-agent-architecture.pdf',
+              'docs/assets/flow-memory.png', 'docs/assets/flow-memory.svg', 'docs/assets/flow-memory.pdf',
+              'docs/assets/flow-bilibili.png', 'docs/assets/flow-bilibili.svg', 'docs/assets/flow-bilibili.pdf',
+              'docs/assets/flow-budget.png', 'docs/assets/flow-budget.svg', 'docs/assets/flow-budget.pdf',
+              'docs/assets/console-persona.jpg', 'docs/assets/console-memory.jpg', 'docs/assets/console-bilibili.jpg', 'docs/assets/console-budget.jpg'}
 PRIVATE_PARTS = {'runtime', 'private', 'backups', '.git', '__pycache__', '.venv', 'bilibili-private', 'bilibili-media', 'bilibili-montages', 'bilibili-sources'}
 SECRET = re.compile(r'(?:sk-[A-Za-z0-9_-]{24,}|(?:SESSDATA|bili_jct)\s*[=:]\s*[A-Za-z0-9%_-]{8,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)')
 
@@ -31,7 +35,7 @@ def sources(root=ROOT):
         if not include:
             continue
         payload=file.read_bytes()
-        if SECRET.search(payload.decode('utf8',errors='ignore' if relative.as_posix() in DOC_ASSETS and file.suffix in {'.png','.pdf'} else 'strict')):
+        if SECRET.search(payload.decode('utf8',errors='ignore' if relative.as_posix() in DOC_ASSETS and file.suffix in {'.png','.pdf','.jpg'} else 'strict')):
             raise ValueError('源码中检测到疑似凭据：'+str(relative))
         chosen.append((relative.as_posix(),payload))
     if not {'README.md','agent_workbench/server.py','agent_workbench/static/app.js'} <= {n for n,_ in chosen}:
