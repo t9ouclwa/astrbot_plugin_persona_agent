@@ -6,8 +6,6 @@
 
 ![私聊与群聊的身份关联与记忆召回](assets/flow-memory.png)
 
-[可编辑 SVG](assets/flow-memory.svg) · [PDF](assets/flow-memory.pdf)
-
 统一的是人物身份与记忆管理：同一机器人账号下，用户 QQ 是人物键，昵称是观察到的别名。每条记忆保留真实发言者、消息、来源会话、来源群和日期。召回前仍检查人物归属、可见范围及当前话题。
 
 | 来源 | 当前实现的使用范围 |
@@ -26,8 +24,6 @@
 ## 视频兴趣、深入搜索与聊天
 
 ![视频经历如何形成兴趣，再回到聊天](assets/flow-bilibili.png)
-
-[可编辑 SVG](assets/flow-bilibili.svg) · [PDF](assets/flow-bilibili.pdf)
 
 1. 从推荐、搜索、分享链接、评论通知等入口取得视频。
 2. 获取可用的画面、字幕等片段，分段理解作者主张、正例、反例和不确定内容，必要时进一步补看。
@@ -102,8 +98,6 @@
 ## 每日费用与 token 限制
 
 ![费用与 token 的调用前检查和返回后结算](assets/flow-budget.png)
-
-[可编辑 SVG](assets/flow-budget.svg) · [PDF](assets/flow-budget.pdf)
 
 - 费用和 token 限制各自开关；两者都开启时同时检查。
 - 发起请求前，按输入与输出边界事务预留，并发调用使用同一份账本。

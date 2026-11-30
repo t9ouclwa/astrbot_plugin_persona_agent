@@ -31,8 +31,6 @@ https://github.com/t9ouclwa/astrbot_plugin_persona_agent
 
 ![Persona Agent 功能与记忆流程](docs/assets/persona-agent-architecture.png)
 
-[查看 PDF](docs/assets/persona-agent-architecture.pdf) · [可编辑 SVG](docs/assets/persona-agent-architecture.svg)
-
 图中功能按开关启用；相关经历可召回，主动分享还需开启主动聊天。详细模块与执行边界见下方说明。
 
 **[完整结构图与模块说明](docs/PLUGIN_ARCHITECTURE.md)** · **[安装与配置详解](docs/PLUGIN_GUIDE.md)** · [模拟验证记录](docs/PLUGIN_VERIFICATION.json)
@@ -84,7 +82,7 @@ https://github.com/t9ouclwa/astrbot_plugin_persona_agent
 
 </details>
 
-[查看完整流程图、可编辑 SVG / PDF、情绪说明与对应实现](docs/PLUGIN_FLOWS.md)
+[查看完整流程图、情绪说明与对应实现](docs/PLUGIN_FLOWS.md)
 
 ## 控制台预览
 
