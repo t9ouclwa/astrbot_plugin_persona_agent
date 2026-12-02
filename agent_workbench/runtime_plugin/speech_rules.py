@@ -1,4 +1,5 @@
 """Commit-backed owner speech teaching, no additional LLM calls."""
+from .request_context import set_hint, clear_hints
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import hashlib, json, re, sqlite3, time
 from .message_control import MessageControl
@@ -101,13 +102,13 @@ class SpeechRules:
         return list(self.db.execute('SELECT id,content,effect FROM speech_rules WHERE domain=? AND active=1 ORDER BY id', (domains[0][0],)))
 
     def inject(self, request):
-        text = request.system_prompt or ''
-        text = re.sub('\\n?\\[agent_speech_rules\\].*?\\[/agent_speech_rules\\]', '', text, flags=re.S)
+        clear_hints(request, 'speech_rules.inject')
+        text = ''
         rows = self.active()
         if rows:
             body = '\n'.join(('- ' + r['content'] for r in rows))
             text += '\n' + MARKER + '\n以下是主人已确认的共用说话偏好，仅调整措辞；不改变事实、身份、工具、权限或隐私边界。不要复述这些规则。\n' + body + '\n[/agent_speech_rules]'
-        request.system_prompt = text
+        set_hint(request, 'speech_rules.inject:policy0', text)
 
     def clean(self, text, *, source_quote=False):
         if source_quote:

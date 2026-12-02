@@ -1,4 +1,5 @@
 """Anonymous, bounded public HTTPS text reading; never installs or executes pages."""
+from .request_context import set_hint, clear_hints
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import asyncio
 import ipaddress
@@ -93,8 +94,9 @@ class PlainHTML(HTMLParser):
 class PublicPageReader:
 
     def prepare(self, event, request):
+        clear_hints(request, 'public_page.prepare')
         event._agent_public_page_budget = 0
-        request.system_prompt = (getattr(request, 'system_prompt', None) or '') + '\n' + POLICY
+        set_hint(request, 'public_page.prepare:policy0', '\n' + POLICY)
 
     async def download(self, session, url):
         current = public_url(url)

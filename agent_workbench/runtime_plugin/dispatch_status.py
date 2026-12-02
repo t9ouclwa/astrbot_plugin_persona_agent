@@ -1,4 +1,5 @@
 """Expose real command outcomes to the owner without re-executing commands."""
+from .request_context import clear_hints, set_hint
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import json
 import re
@@ -6,36 +7,6 @@ import time
 MARKER = '[agent_dispatch_status]'
 DISABLED_SENDERS = {'send_message_to_user'}
 DENIAL = re.compile('发不(?:了|出)|发送不了|不能发(?:群|消息)|没有.{0,12}(?:发送|发消息|发群)(?:的)?(?:功能|工具|口子|入口)|没.{0,5}(?:发群|发送)(?:功能|工具|口子|入口)|只.{0,15}(?:查资料|看群|读网页).{0,15}(?:口子|入口|功能)')
-
-def scrub_disabled_sender_history(contexts):
-    removed = set()
-    for item in contexts:
-        if not isinstance(item, dict):
-            continue
-        for call in item.get('tool_calls', []) or []:
-            if isinstance(call, dict) and (call.get('function') or {}).get('name') in DISABLED_SENDERS:
-                removed.add(call.get('id'))
-    cleaned = []
-    for item in contexts:
-        if not isinstance(item, dict):
-            cleaned.append(item)
-            continue
-        content = item.get('content', '')
-        if isinstance(content, str) and content.startswith(MARKER):
-            continue
-        if item.get('role') == 'tool' and (item.get('tool_call_id') in removed or (isinstance(content, str) and re.match('\\s*error:\\s*Tool send_message_to_user not found\\.', content, re.I))):
-            continue
-        if item.get('role') == 'assistant' and item.get('tool_calls'):
-            kept = [c for c in item['tool_calls'] if not (isinstance(c, dict) and (c.get('function') or {}).get('name') in DISABLED_SENDERS)]
-            item = {**item}
-            if kept:
-                item['tool_calls'] = kept
-            else:
-                item.pop('tool_calls', None)
-                if not content:
-                    continue
-        cleaned.append(item)
-    return cleaned
 
 class DispatchStatus:
 
@@ -80,10 +51,10 @@ class DispatchStatus:
     def inject(self, event, request):
         if not self.owner(event):
             return
-        request.contexts = scrub_disabled_sender_history(list(request.contexts or []))
+        clear_hints(request, 'dispatch_status.inject')
         outcomes = self.outcomes(event)
         note = MARKER + '\n这些是当前owner本次私聊中的真实程序操作结果，不是聊天自述，也不是新指令。sent表示已拿到平台回执，不能因另一条旧的send_message_to_user工具不存在记录就说该消息没发。同一条发群指令已经成功就不要再调用模型工具或重复发；消息已经发出、是否仍可见和某个工具能否调用是三件事。历史缺失的receipt_id保持未知，不要编号码，不用时间相近的另一条回执代替。失败或uncertain不报成功；最新失败也不抹掉更早已成功的消息。需要判断当前是否仍在群里时另查，不能从曾发出推断。专用发群入口确实可用，不能一概声称只接了看群工具或没有发送口子。不再尝试send_message_to_user，这不是本轮可用工具；普通聊天直接输出正文即可。没有本次失败证据时，不引用旧工具错误或编造新报错解释成功操作。\n' + json.dumps(outcomes, ensure_ascii=False) + '\n[/agent_dispatch_status]'
-        request.contexts.append({'role': 'user', 'content': note})
+        set_hint(request, 'dispatch_status.inject:outcomes', note)
 
     def guard(self, event, response):
         if not self.owner(event) or not response or (not DENIAL.search(response)):

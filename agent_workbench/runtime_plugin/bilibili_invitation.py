@@ -1,4 +1,5 @@
 """A fresh owner invitation lets the character choose real, budgeted browsing."""
+from .request_context import set_hint, clear_hints
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import json, re, time
 from astrbot.api import logger
@@ -42,6 +43,7 @@ class BrowsingInvitation:
         return bool(p.config.get('enabled', True) and (not getattr(p, 'stopping', False)) and p.allowed(event) and verified_owner_private(event, p.config.get('owner_id', '')) and p.owner_dispatch.fresh(event) and (not event.get_extra('agent_recovery_context')) and (not event.get_extra('_betterchat_proactive')))
 
     def prepare(self, event, request):
+        clear_hints(request, 'bilibili_invitation.prepare')
         if not self.eligible(event) or self.p.day_plan_edit.allowed(event):
             return False
         text = self.p.message_control.command_text(event)
@@ -51,7 +53,7 @@ class BrowsingInvitation:
         event._agent_bili_invitation = {'source': str(event.message_obj.message_id), 'actor': str(event.get_sender_id()), 'session': str(event.unified_msg_origin), 'at': time.time()}
         if hasattr(event, '_agent_self_plan'):
             delattr(event, '_agent_self_plan')
-        request.system_prompt = (request.system_prompt or '') + '\n' + MARKER + '\n' + POLICY + '\n[/agent_bilibili_invitation]'
+        set_hint(request, 'bilibili_invitation.prepare:policy0', '\n' + MARKER + '\n' + POLICY + '\n[/agent_bilibili_invitation]')
         return True
 
     def expose(self, event, request):

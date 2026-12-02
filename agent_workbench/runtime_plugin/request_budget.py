@@ -7,9 +7,9 @@ from astrbot.api import logger
 import re
 from .token_count import Tokenizer
 try:
-    from .context_packing import RECENT_RESERVE, RECENT_TURNS, compact_message, deduplicate_system, reduce_auxiliary
+    from .context_packing import RECENT_RESERVE, RECENT_TURNS
 except ImportError:
-    from context_packing import RECENT_RESERVE, RECENT_TURNS, compact_message, deduplicate_system, reduce_auxiliary
+    from context_packing import RECENT_RESERVE, RECENT_TURNS
 try:
     from .usage_meter import USAGE_SOURCE
 except ImportError:
@@ -181,7 +181,7 @@ class RequestBudget:
         first_current = last_user
         while first_current > 0 and messages[first_current - 1].get('role') == 'user' and CURRENT_CONTEXT.match(text_of(messages[first_current - 1].get('content'))):
             first_current -= 1
-        prefix = deduplicate_system([m for m in messages[:first_current] if m.get('role') in {'system', 'developer'}])
+        prefix = [m for m in messages[:first_current] if m.get('role') in {'system', 'developer'}]
         current = [dict(m) for m in messages[first_current:]]
         query = str(focus_query or explicit or text_of(messages[last_user].get('content')))
         calls = {c.get('id'): c.get('function', {}).get('name') for m in current for c in m.get('tool_calls') or () if isinstance(c, dict)}
@@ -212,16 +212,14 @@ class RequestBudget:
                 break
             recent.insert(0, entries)
             spent += extra
-        immutable = {len(prefix) + last_user - first_current}
-        protected = [m if i in immutable or m.get('role') not in {'system', 'developer', 'user'} else compact_message(m, query) for i, m in enumerate(prefix + current)]
+        # Retained native messages, including the stable system prefix, stay byte
+        # for byte identical. Only whole older turns may be omitted from the
+        # outgoing copy; storage and current-turn content are never rewritten.
+        protected = prefix + current
         schema_cost = self.count(json.dumps(tools.get_func_desc_openai_style(), ensure_ascii=False)) if tools else self.count('[]')
 
         def cost(items):
             return sum(map(self.message_cost, items)) + 256 + schema_cost
-        desired = max(0, limit - spent)
-        immutable |= {i for i, m in enumerate(protected) if m.get('role') not in {'system', 'developer', 'user'}}
-        if cost(protected) > desired:
-            protected = reduce_auxiliary(protected, query, desired, cost, immutable)
         leading = protected[:len(prefix)]
         tail = protected[len(prefix):]
         kept = list(recent)

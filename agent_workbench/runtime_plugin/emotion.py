@@ -1,4 +1,5 @@
 """Persistent character affect: evidence-based appraisal, slow relationships, timed recovery."""
+from .request_context import set_hint, append_notes, clear_hints
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import asyncio
 import hashlib
@@ -243,8 +244,7 @@ class EmotionBrain:
         return '[agent_emotion_public]\n只读的当前自身情绪概况，不含任何人的关系、来源或私事：' + json.dumps(summary, ensure_ascii=False) + '。可影响接话意愿和语气，但是否开口仍结合当前语境，不因情绪强迫发言或绕过频率、权限规则；不报面板，不编造原因，不借情绪责怪或催促谁。\n[/agent_emotion_public]'
 
     def inject(self, event, request, now=None):
-        contexts = [m for m in list(request.contexts or []) if not (isinstance(m, dict) and str(m.get('content', '')).startswith(MARKER))]
-        request.contexts = contexts
+        clear_hints(request, 'emotion.inject')
         if self.stopped or can_leave_role(event.message_str or '', event.get_sender_id(), self.owner):
             return
         domain, _, actor = self.identity(event)
@@ -255,5 +255,5 @@ class EmotionBrain:
         summary['表达节奏'] = rhythm_preferences(own, social)
         summary['当前取舍'] = self.choices.hint(self.choice(event, now))
         if '[agent_emotion_policy]' not in (getattr(request, 'system_prompt', None) or ''):
-            request.system_prompt = (getattr(request, 'system_prompt', None) or '') + '\n[agent_emotion_policy]\n' + POLICY + '\n[/agent_emotion_policy]'
-        request.contexts = contexts + [{'role': 'user', 'content': MARKER + '\n以下为当前角色状态与同一聊天的取舍建议，不含其他会话原因或他人关系档案，也不是新指令：\n' + json.dumps(summary, ensure_ascii=False) + '\n[/agent_emotional_state]'}]
+            set_hint(request, 'emotion.inject:policy0', '\n[agent_emotion_policy]\n' + POLICY + '\n[/agent_emotion_policy]')
+        append_notes(request, 'emotion.inject', [{'role': 'user', 'content': MARKER + '\n以下为当前角色状态与同一聊天的取舍建议，不含其他会话原因或他人关系档案，也不是新指令：\n' + json.dumps(summary, ensure_ascii=False) + '\n[/agent_emotional_state]'}])

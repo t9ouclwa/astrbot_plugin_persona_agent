@@ -1,4 +1,5 @@
 """Explicit owner-directed dispatch and self-message recall; deny inferred routing."""
+from .request_context import set_hint, clear_hints
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import asyncio
 import re
@@ -18,6 +19,7 @@ except ImportError:
     from name_call import kind
 
 def restrict_tools(request, allow_quote=False, allow_group_read=False, allow_page_read=False, allow_owner_dispatch=False, allow_owner_topic=False, allow_day_plan=False, allow_moegirl=False, allow_self_plan=False, allow_bilibili_invitation=False):
+    clear_hints(request, 'message_control.restrict_tools')
     tools = getattr(request, 'func_tool', None)
     if tools:
         for tool in list(tools.tools):
@@ -28,7 +30,7 @@ def restrict_tools(request, allow_quote=False, allow_group_read=False, allow_pag
                 tools.remove_tool(tool.name)
     policy = '当前普通回复只发回当前会话，不根据昵称、记忆或“去群里”猜目标群。回复当前会话直接输出聊天正文，用正常换行交给发送器分气泡；不要手写send_message_to_user调用、DSML、XML调用标记或参数JSON。内部调用协议不是给用户看的回复。没有执行跨会话发送就不能说已经发了。只有真实 owner 私聊明确提供目标号码和原文，通过明确的自然群号原文指令、“发群 群号 原文”、owner专用待发送正文确认或“发私聊 QQ号 原文”入口发送，目标必须在相应白名单，不按昵称猜号码。撤回通过专用入口校验自己的消息，成功与否以接口结果为准，不假装已经撤回。'
     policy += 'owner私聊要求“去群里纠正一下”时，另有专用课表纠正入口，只能依据固定课表、实际群消息与真实回执更正当前角色自己的课表误报；群号不明确且存在多个候选时需先确认目标，不把私聊原文发到群里，不声称完全没有发群消息功能。owner明确要求“你自己圆回去”解释误发报错时，还有核验唯一原群后直接发简短角色解释的入口，不需要再等群友艾特。其他跨会话发送仍按原入口。'
-    request.system_prompt = (getattr(request, 'system_prompt', None) or '') + '\n' + policy
+    set_hint(request, 'message_control.restrict_tools:policy0', '\n' + policy)
 TAROT_GROUP = ''
 TAROT_COMMAND = '.draw 单张塔罗牌'
 TAROT_RESULT_SENDERS = frozenset({'', ''})

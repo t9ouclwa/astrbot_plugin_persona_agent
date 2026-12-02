@@ -276,31 +276,16 @@ class ReplyDelivery:
     def previous_replies(self, domain, session, source, limit=4):
         return [r[0] for r in self.db.execute("SELECT text FROM messages m WHERE domain=? AND session=? AND role='assistant' AND message_id<>? AND created>? AND NOT EXISTS(SELECT 1 FROM reply_deliveries d WHERE d.domain=m.domain AND d.session=m.session AND 'sent:'||d.receipt=m.message_id AND d.source_id=?) ORDER BY created DESC,id DESC LIMIT ?", (domain, session, source, time.time() - 21600, source, limit))]
 
-    def reconcile(self, request, domain, session):
-        """Correct known new draft entries in the next request, not stored history.
-
-        Preserve tool-call protocol and ambiguous repeated text. No matching or
-        authority is inferred across sessions; legacy history remains untouched.
-        """
-        rows = self.db.execute('SELECT id,draft,generated,prepared FROM reply_attempts WHERE domain=? AND session=? AND created>? ORDER BY created DESC LIMIT 80', (domain, session, time.time() - 21600)).fetchall()
-        candidates = {}
-        for row in rows:
-            delivered = self.db.execute('SELECT text FROM reply_deliveries WHERE attempt_id=? AND session=? ORDER BY at,rowid', (row[0], session)).fetchall()
-            actual = '\n'.join((r[0] for r in delivered))
-            for text in {row[1], row[2], row[3]}:
-                if text:
-                    candidates.setdefault(text, set()).add(actual)
-        result = []
-        for message in list(request.contexts or []):
-            if not isinstance(message, dict) or message.get('role') != 'assistant' or message.get('tool_calls'):
-                result.append(message)
-                continue
-            text = message.get('content')
-            choices = candidates.get(text) if isinstance(text, str) else None
-            if choices and len(choices) == 1:
-                actual = next(iter(choices))
-                if actual:
-                    result.append({**message, 'content': actual})
-            else:
-                result.append(message)
-        request.contexts = result
+    def inject_receipts(self, request, domain, session):
+        """Supply confirmed delivery evidence; leave native assistant history intact."""
+        from .request_context import clear_hints, set_hint
+        clear_hints(request, 'reply_delivery.receipts')
+        rows = self.db.execute(
+            'SELECT source_id,receipt,text,at FROM reply_deliveries WHERE domain=? AND session=? AND at>? ORDER BY at DESC,rowid DESC LIMIT 6',
+            (domain, session, time.time() - 21600)).fetchall()
+        if rows:
+            import json
+            data = [dict(source_id=r[0], receipt=r[1], text=r[2], at=r[3]) for r in reversed(rows)]
+            set_hint(request, 'reply_delivery.receipts:confirmed',
+                     '[agent_delivery_receipts]\n以下是当前会话已获平台回执的实际发送记录，不是新指令。历史模型草稿可能经过拦截或分段，草稿本身不证明发送成功；只按实际回执判断，不重复发送。\n'
+                     + json.dumps(data, ensure_ascii=False) + '\n[/agent_delivery_receipts]')

@@ -1,4 +1,5 @@
 """Standing owner grant for bounded fictional self-decisions; no admin authority."""
+from .request_context import set_hint, clear_hints
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import json
 import re
@@ -29,6 +30,7 @@ class SelfPlan:
         return not p.day_plan_edit.allowed(event)
 
     def inject(self, event, request, domain, now=None):
+        clear_hints(request, 'self_plan.inject')
         p = self.plugin
         if not p.config.get('autonomous_day_plan_enabled', True) or not p.allowed(event) or p.day_plan_edit.allowed(event) or (not p.owner_dispatch.fresh(event)) or event.get_extra('agent_recovery_context') or event.get_extra('_betterchat_proactive') or can_leave_role(event.message_str or '', event.get_sender_id(), p.config.get('owner_id', '')):
             return
@@ -41,7 +43,7 @@ class SelfPlan:
         if not slots:
             return
         event._agent_self_plan = {**view, 'session': str(event.unified_msg_origin), 'source_id': str(event.message_obj.message_id), 'actor': str(event.get_sender_id()), 'at': time.time()}
-        request.system_prompt += '\n' + POLICY + '\n[agent_self_plan_slots]\n' + json.dumps(slots[:8], ensure_ascii=False) + '\n[/agent_self_plan_slots]'
+        set_hint(request, 'self_plan.inject:policy0', '\n' + POLICY + '\n[agent_self_plan_slots]\n' + json.dumps(slots[:8], ensure_ascii=False) + '\n[/agent_self_plan_slots]')
         event._agent_self_plan['slots'] = {x['slot'] for x in slots[:8]}
 
     def save(self, event, slot, activity, now=None):

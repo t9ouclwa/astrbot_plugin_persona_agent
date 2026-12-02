@@ -1,4 +1,5 @@
 """Persistent fictional daily plans and clock-derived current activity."""
+from .request_context import set_hint, clear_hints
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import hashlib
 import json
@@ -127,11 +128,9 @@ class DailyLife:
         return self.guard(domains[0][0], text, query, now)
 
     def inject(self, request, domain, session, sender, source_id, now=None):
+        clear_hints(request, 'daily_life.inject')
         elapsed = self.elapsed(domain, session, sender, source_id, now)
-        prompt = getattr(request, 'system_prompt', None) or ''
-        prompt = re.sub('\\n?\\[agent_daily_life\\].*?\\[/agent_daily_life\\]', '', prompt, flags=re.S)
-        request.system_prompt = prompt + '\n' + self.hint(domain, now, elapsed)
-        request.contexts = [m for m in list(request.contexts or []) if not (isinstance(m, dict) and isinstance(m.get('content'), str) and m['content'].startswith(MARKER))]
+        set_hint(request, 'daily_life.inject:policy0', '\n' + self.hint(domain, now, elapsed))
 
     def guard(self, domain, text, query='', now=None):
         state = self.state(domain, now)

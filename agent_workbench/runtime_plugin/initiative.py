@@ -1,4 +1,5 @@
 """Connect existing autonomous selection to bounded calendar edits and actual reply receipts."""
+from .request_context import append_notes, clear_hints
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 from datetime import datetime
 import hashlib, json, re, time
@@ -146,6 +147,7 @@ class Initiative:
         return not self.db.execute("SELECT 1 FROM initiative_offers WHERE domain=? AND session=? AND knowledge_id=? AND state IN ('sent','unknown','topic_mentioned') LIMIT 1", (domain, session, knowledge['id'])).fetchone()
 
     def inject(self, request, domain, query, count):
+        clear_hints(request, 'initiative.inject')
         if not re.search('查|探索|资料|安排|计划|进展|做了|保存|分享', query):
             return
         snapshot = read_initiative(self.db, domain)
@@ -160,8 +162,8 @@ class Initiative:
             hint = {k: v for k, v in hint.items() if k not in {'calendar', 'rule'}}
             content = '[agent_initiative]\n' + json.dumps(hint, ensure_ascii=False, separators=(',', ':')) + '\n[/agent_initiative]'
         if count(content) <= 180:
-            previous = [m for m in list(request.contexts or []) if not (isinstance(m, dict) and str(m.get('content', '')).startswith('[agent_initiative]'))]
-            request.contexts = previous + [{'role': 'user', 'content': content}]
+            previous = []
+            append_notes(request, 'initiative.inject', previous + [{'role': 'user', 'content': content}])
 
     def offer(self, event, knowledge, at):
         domain = 'qq:' + str(event.get_self_id())

@@ -1,4 +1,5 @@
 """Real owner-private group instructions, with durable exact-message proposals."""
+from .request_context import set_hint, clear_hints
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 from astrbot.api import logger
 import json
@@ -47,8 +48,9 @@ class OwnerDispatch:
         return self.allowed(event) and self.fresh(event) and bool(INTENT.search(self.control.command_text(event)))
 
     def inject(self, event, request):
+        clear_hints(request, 'owner_dispatch.inject')
         if self.allowed(event):
-            request.system_prompt = (getattr(request, 'system_prompt', None) or '') + '\n' + POLICY
+            set_hint(request, 'owner_dispatch.inject:policy0', '\n' + POLICY)
 
     def validate(self, group, body):
         if str(group) not in self.control.groups():

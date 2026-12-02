@@ -63,33 +63,9 @@ class ScenePersona:
         common = self.manager.get_persona_v3_by_id(DEFAULT)
         if not selected or not common or (not common.get('prompt')):
             return False
-        prompt = request.system_prompt or ''
-        original = HEADER + selected['prompt'] + '\n'
-        if prompt.count(original) != 1:
-            return False
+        from .request_context import set_hint
         combined = compose(common['prompt'], selected['prompt'], self.layout[scene])
-        request.system_prompt = prompt.replace(original, HEADER + '[agent_persona_core]\n' + combined + '\n[/agent_persona_core]\n', 1)
+        set_hint(request, 'scene_persona.inject:configured',
+                 '[agent_scene_persona]\n' + combined + '\n[/agent_scene_persona]')
         request._agent_composed_persona = True
         return True
-
-def remove_repeated_static_rules(request):
-    """Leave dynamic session evidence intact and collapse only identical rules."""
-    if not getattr(request, '_agent_composed_persona', False):
-        return
-    from .casual_self_reference import RULE as self_rule
-    from .error_repair import POLICY as repair_policy
-    from .life_continuity import RULE as life_rule
-    from .name_call import RULE as call_rule
-    from .owner_dispatch import POLICY as dispatch_policy
-    from .owner_topic_reply import POLICY as topic_policy
-    from .person_identity import RULE as identity_rule
-    from .taught_knowledge import RULE as knowledge_rule
-    from .topic_recency import RULE as recency_rule
-    text = request.system_prompt
-    for rule in (self_rule, repair_policy, life_rule, call_rule, dispatch_policy, topic_policy, identity_rule, knowledge_rule, recency_rule):
-        if text.count(rule) < 2:
-            continue
-        matches = list(re.finditer('(?m)^' + re.escape(rule) + '(?=\\n|$)', text))
-        for match in reversed(matches[1:]):
-            text = text[:match.start()] + text[match.end() + 1:]
-    request.system_prompt = text

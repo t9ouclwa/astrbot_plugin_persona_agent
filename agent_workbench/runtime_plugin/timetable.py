@@ -1,4 +1,5 @@
 """One persistent fictional semester timetable, with a real campus clock."""
+from .request_context import set_hint, clear_hints
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import json
 import re
@@ -108,10 +109,8 @@ class Timetable:
         return MARKER + '\n这是部署配置时区下的当前时间和已保存的固定安排，所有群和私聊共用。先核对日期和星期，再回答今天、明天、几点上课；现在还没到上课时间不能说已经上完。这是每次请求实时读取的时钟；旧消息中的日期、模型知识日期和上次回答都不是今天。被要求再看或核对周几时重新按此日期回答，不说我这里仍显示旧日期。每周课程与时间以此表为准，不从聊天里的“今天周几”或旧自述猜日期，不临时换课、添课或改时间。没有固定课不等于没有作业，也不等于群友没课；群友说自己十点有课不是当前角色的课。这只是固定周课表，没有提供节假日调课、具体学期起止或学校公告，不编造放假与临时调课通知。历史自述与课表冲突时按表简短纠正，旧话不覆盖此表。只有today_sleep_exception明确记录了漏掉早八，才允许当天未参加那一节；到对应开始时间后才可说错过，周课表仍有这节课，其他课正常。未实际发送群消息就不能说已纠正；也不要谎称完全不能发群消息，owner有专用纠正入口。\n' + json.dumps(data, ensure_ascii=False) + '\n[/agent_campus_calendar]'
 
     def inject(self, request, domain, now=None):
-        request.contexts = [m for m in list(request.contexts or []) if not (isinstance(m, dict) and isinstance(m.get('content'), str) and m['content'].startswith(MARKER))]
-        prompt = getattr(request, 'system_prompt', None) or ''
-        prompt = re.sub('\\n?\\[agent_campus_calendar\\].*?\\[/agent_campus_calendar\\]', '', prompt, flags=re.S)
-        request.system_prompt = prompt + '\n' + self.hint(domain, now)
+        clear_hints(request, 'timetable.inject')
+        set_hint(request, 'timetable.inject:policy0', '\n' + self.hint(domain, now))
 
     def conflict(self, domain, text, day):
         week = self.week(domain)

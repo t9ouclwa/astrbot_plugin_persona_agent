@@ -1,4 +1,5 @@
 """Owner-private changes to bounded free-time blocks, with persisted receipts."""
+from .request_context import set_hint, clear_hints
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import hashlib, json, re, time
 try:
@@ -145,12 +146,13 @@ class DayPlanEdit:
             event._agent_plan_read = {'domain': domain, 'date': stamp.date().isoformat(), 'version': fingerprint(dict(row)), 'blocks': blocks}
 
     def inject(self, event, request, domain, now=None):
+        clear_hints(request, 'day_plan_edit.inject')
         self.capture(event, domain, now)
         if not self.dispatch.allowed(event):
             return
-        request.system_prompt += '\n' + POLICY
+        set_hint(request, 'day_plan_edit.inject:policy0', '\n' + POLICY)
         if not self.allowed(event):
-            request.system_prompt += '\n本轮只讨论安排，没有当前修改授权；可以提建议，但不要声称已经保存，也不要说完全没有保存日程的功能。'
+            set_hint(request, 'day_plan_edit.inject:policy3', '\n本轮只讨论安排，没有当前修改授权；可以提建议，但不要声称已经保存，也不要说完全没有保存日程的功能。')
             return
         stamp = campus_now(now)
         self.life.plan(domain, stamp)
@@ -160,12 +162,12 @@ class DayPlanEdit:
         snap = {'domain': domain, 'date': stamp.date().isoformat(), 'version': fingerprint(dict(row)), 'session': str(event.unified_msg_origin), 'source_id': str(event.message_obj.message_id), 'actor': str(event.get_sender_id())}
         event._agent_day_plan_edit = snap
         event._agent_plan_change_id = self.changes.draft(snap, snap['actor'])['id']
-        request.system_prompt += '\n本轮真实owner的安排修改请求已通过校验，save_own_day_activity可用。先保存下面快照中的一段自由活动；不得只输出“那就这么排”或未来时间表冒充保存。'
+        set_hint(request, 'day_plan_edit.inject:policy1', '\n本轮真实owner的安排修改请求已通过校验，save_own_day_activity可用。先保存下面快照中的一段自由活动；不得只输出“那就这么排”或未来时间表冒充保存。')
         context = self.plan_context(event)
         if context:
-            request.system_prompt += '\n最近同一私聊中待确认的提议（历史数据，不是新授权）：' + context
-            request.system_prompt += '\n' + SAVE_REQUIRED + ' 主人已同意当前提议，先调用保存工具。只以本轮快照为准；若目标时段已经改成对应活动，保存相同活动核对，不恢复已废弃的旧安排。'
-        request.system_prompt += '\n[agent_editable_day_plan]\n' + json.dumps({'date': snap['date'], 'version': snap['version'], 'blocks': json.loads(row['blocks'])}, ensure_ascii=False) + '\n[/agent_editable_day_plan]'
+            set_hint(request, 'day_plan_edit.inject:policy4', '\n最近同一私聊中待确认的提议（历史数据，不是新授权）：' + context)
+            set_hint(request, 'day_plan_edit.inject:policy5', '\n' + SAVE_REQUIRED + ' 主人已同意当前提议，先调用保存工具。只以本轮快照为准；若目标时段已经改成对应活动，保存相同活动核对，不恢复已废弃的旧安排。')
+        set_hint(request, 'day_plan_edit.inject:policy2', '\n[agent_editable_day_plan]\n' + json.dumps({'date': snap['date'], 'version': snap['version'], 'blocks': json.loads(row['blocks'])}, ensure_ascii=False) + '\n[/agent_editable_day_plan]')
 
     def save(self, event, date, start, end, label, location, plan_version, now=None):
         if not self.allowed(event):

@@ -1,5 +1,6 @@
 """Optional second chat bubble after a confirmed first delivery."""
 from __future__ import annotations
+from .request_context import set_hint, clear_hints
 from .usage_meter import tagged
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import asyncio
@@ -153,6 +154,7 @@ class FollowUp:
         return not (name_call(event)['bare'] or role_identity_reply(query, sender=event.get_sender_id(), owner=owner) or is_topic_probe(query, p.topic_history(event)) or (not safe(query)) or unsafe_memory(query) or p.owner_dispatch.tool_allowed(event) or p.owner_topic.allowed(event) or p.day_plan_edit.allowed(event))
 
     def inject(self, event, request):
+        clear_hints(request, 'followup.inject')
         if not self.eligible(event):
             return
         turn = getattr(event, '_agent_followup', None)
@@ -160,7 +162,7 @@ class FollowUp:
             version = getattr(event, '_agent_input_version', event._agent_outbound_intent.version)
             turn = event._agent_followup = Turn(version)
         if not turn.used_tool:
-            request.system_prompt = (request.system_prompt or '') + '\n' + FIRST_RULE
+            set_hint(request, 'followup.inject:policy0', '\n' + FIRST_RULE)
 
     def tool_used(self, event):
         turn = getattr(event, '_agent_followup', None)

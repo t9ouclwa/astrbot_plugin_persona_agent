@@ -1,4 +1,5 @@
 """Expand only forwarded bundles actually supplied in this conversation."""
+from .request_context import set_hint, append_notes, clear_hints
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import asyncio
 import json
@@ -269,13 +270,14 @@ class ForwardContext:
         return ('', [])
 
     def inject(self, event, request):
-        contexts = [m for m in list(request.contexts or []) if not (isinstance(m, dict) and str(m.get('content', '')).startswith(MARKER))]
-        prompt = re.sub('\\n?\\[agent_forward_policy\\].*?\\[/agent_forward_policy\\]', '', getattr(request, 'system_prompt', '') or '', flags=re.S)
+        clear_hints(request, 'forward_context.inject')
+        notes = []
+        prompt = ''
         focus = getattr(event, '_agent_reply_focus', None) or {}
         block, candidates = self.bounded(self.candidates(event, time.time()), focus.get('text') or event.message_str or '')
         event._agent_forward_context_info = {'candidate_ids': [r['forward_message_id'] for r in candidates], 'tokens': self.count(POLICY) + self.count(block) if block else 0, 'status': 'awaiting_same_call_relevance_judgment' if block else 'no_candidate'}
         if block:
             prompt += '\n' + POLICY
-            contexts.append({'role': 'user', 'content': block})
-        request.system_prompt = prompt
-        request.contexts = contexts
+            notes.append({'role': 'user', 'content': block})
+        set_hint(request, 'forward_context.inject:policy0', prompt)
+        append_notes(request, 'forward_context.inject', notes)

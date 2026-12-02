@@ -1,3 +1,4 @@
+from .request_context import set_hint, clear_hints
 from .usage_meter import tagged
 """Read an explicitly supplied Bilibili video through the existing bounded pipeline."""
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
@@ -46,6 +47,7 @@ def card_urls(event):
     return list(dict.fromkeys(found))[:2]
 
 def prepare(plugin, event, request):
+    clear_hints(request, 'shared_video.prepare')
     urls = card_urls(event)
     reference = getattr(event, '_agent_bilibili_reference', None) or {}
     resolved = []
@@ -54,11 +56,11 @@ def prepare(plugin, event, request):
     event._agent_resolved_video_urls = resolved[:3]
     for url in urls:
         plugin.security.state(event)['urls'].add(url)
-    request.system_prompt = (request.system_prompt or '') + '\n' + POLICY
+    set_hint(request, 'shared_video.prepare:policy0', '\n' + POLICY)
     if urls:
-        request.system_prompt += '\n本条用户明确分享的视频链接：' + json.dumps(urls, ensure_ascii=False)
+        set_hint(request, 'shared_video.prepare:policy1', '\n本条用户明确分享的视频链接：' + json.dumps(urls, ensure_ascii=False))
     if resolved:
-        request.system_prompt += '\n本轮标题/后续追问已对应到已有公开视频记录，可以用read_public_page继续查实际字幕或已还原的文字，不要求用户再发卡片：' + json.dumps(resolved[:3], ensure_ascii=False)
+        set_hint(request, 'shared_video.prepare:policy2', '\n本轮标题/后续追问已对应到已有公开视频记录，可以用read_public_page继续查实际字幕或已还原的文字，不要求用户再发卡片：' + json.dumps(resolved[:3], ensure_ascii=False))
 
 def authorized(plugin, event, url):
     if plugin.security.page_allowed(event, url):

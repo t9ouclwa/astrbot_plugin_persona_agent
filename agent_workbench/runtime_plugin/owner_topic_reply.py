@@ -1,4 +1,5 @@
 """Owner-authorized return to a group topic, quoting a verified missed message."""
+from .request_context import set_hint, clear_hints
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import json
 import re
@@ -39,9 +40,10 @@ class OwnerTopicReply:
         return False
 
     def prepare(self, event, request):
+        clear_hints(request, 'owner_topic_reply.prepare')
         event._agent_owner_topic_candidates = {}
         if self.allowed(event):
-            request.system_prompt = (getattr(request, 'system_prompt', None) or '') + '\n' + POLICY
+            set_hint(request, 'owner_topic_reply.prepare:policy0', '\n' + POLICY)
 
     def candidates(self, event, group, rows, stamp, lookback=1800):
         if not self.allowed(event) or not self.group_authorized(event, group):

@@ -1,4 +1,5 @@
 """Bound source quotations to actual retained public excerpts, not model prose."""
+from .request_context import set_hint, clear_hints
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import json, re
 try:
@@ -27,9 +28,10 @@ def attach(event, rows):
     event._agent_public_source_excerpts = old[-8:]
 
 def prepare(event, request, db, topic):
+    clear_hints(request, 'knowledge_grounding.prepare')
     event._agent_public_source_excerpts = []
     event._agent_source_quote_rendered = False
-    request.system_prompt = (getattr(request, 'system_prompt', '') or '') + '\n' + POLICY
+    set_hint(request, 'knowledge_grounding.prepare:policy0', '\n' + POLICY)
     rows = []
     for r in db.execute('SELECT title,url,snippet FROM public_media_references ORDER BY checked DESC LIMIT 80'):
         if len(r['title']) >= 2 and r['title'] in topic:

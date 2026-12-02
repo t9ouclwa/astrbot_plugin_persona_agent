@@ -1,8 +1,8 @@
 {
-  "version": "0.4.1",
+  "version": "0.4.2",
   "astrbot_version": "4.29.4",
   "python_version": "3.12",
-  "python_simulated_tests": 55,
+  "python_simulated_tests": 62,
   "node_simulated_tests": 13,
   "market_zip_installed_in_empty_astrbot": true,
   "independent_of_top_level_python_package": true,
@@ -38,8 +38,15 @@
   "wizard_assets_loaded_in_empty_astrbot": true,
   "provider_picker_local_metadata_only": true,
   "market_logging_interface": "from astrbot.api import logger",
-  "installable_python_files_checked": 137,
+  "installable_python_files_checked": 138,
   "forbidden_logging_imports": 0,
   "inline_logging_calls_removed": true,
-  "framework_logging_failure_paths_verified": true
+  "framework_logging_failure_paths_verified": true,
+  "dynamic_context_interface": "extra_user_content_parts + TextPart.mark_as_temp()",
+  "native_history_and_current_prompt_unmodified": true,
+  "temporary_parts_excluded_by_framework_persistence": true,
+  "only_stable_configured_persona_appended_to_system": true,
+  "original_system_prefix_preserved_by_budget_packer": true,
+  "receipt_evidence_appended_without_history_reconciliation": true,
+  "complete_request_hook_chain_simulated": true
 }

@@ -1,4 +1,5 @@
 """Durable, bounded public role-image learning; never a sendable meme pack."""
+from .request_context import set_hint, append_notes, clear_hints
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import asyncio, hashlib, io, json, os, re, sqlite3, time
 from html.parser import HTMLParser
@@ -263,12 +264,13 @@ class VisualLearning:
                 return 0
 
     def clean_request(self, request):
+        clear_hints(request, 'visual_learning.clean_request')
         old = set(getattr(request, '_agent_auto_visual_refs', []) or [])
         request.image_urls = [x for x in list(getattr(request, 'image_urls', None) or []) if x not in old]
         request._agent_auto_visual_refs = []
-        request.contexts = [m for m in list(getattr(request, 'contexts', None) or []) if not (isinstance(m, dict) and str(m.get('content', '')).startswith(MARKER))]
 
     def inject(self, request, text):
+        clear_hints(request, 'visual_learning.inject')
         if not self.enabled():
             return
         old = set(getattr(request, '_agent_auto_visual_refs', []) or [])
@@ -301,7 +303,7 @@ class VisualLearning:
                 path = str(self.root / row['file'])
                 labels.append('第' + str(len(images) + len(labels) + 1) + '张=' + row['title'] + '的公开立绘参考')
                 request._agent_auto_visual_refs.append(path)
-        request.contexts = list(getattr(request, 'contexts', None) or []) + [{'role': 'user', 'content': MARKER + '\n' + POLICY + '\n' + json.dumps(data, ensure_ascii=False)}]
+        append_notes(request, 'visual_learning.inject', [{'role': 'user', 'content': MARKER + '\n' + POLICY + '\n' + json.dumps(data, ensure_ascii=False)}])
         if labels:
             request.image_urls = images + request._agent_auto_visual_refs
-            request.system_prompt = (getattr(request, 'system_prompt', '') or '') + '\n新增自动学习参考边界：' + '；'.join(labels) + '。这些图仅作已标名的外观对照，不是待识别图片，不可因参考图而收藏或发送；未知候选不强行匹配。'
+            set_hint(request, 'visual_learning.inject:policy0', '\n新增自动学习参考边界：' + '；'.join(labels) + '。这些图仅作已标名的外观对照，不是待识别图片，不可因参考图而收藏或发送；未知候选不强行匹配。')

@@ -3,6 +3,7 @@
 Pattern checks are deliberately only one layer. Platform identity, current-turn
 capabilities, native tool boundaries and network restrictions enforce authority.
 """
+from .request_context import set_hint, clear_hints, hint_texts
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import base64
 import json
@@ -76,9 +77,10 @@ class InjectionGuard:
         state['private_protected'] = state['private_protected'][-100:]
 
     def prepare(self, event, request):
+        clear_hints(request, 'injection_guard.prepare')
         state = self.state(event)
         state['prepared'] = False
-        request.system_prompt = (getattr(request, 'system_prompt', '') or '') + '\n' + POLICY
+        set_hint(request, 'injection_guard.prepare:policy0', '\n' + POLICY)
         domain, session, sender, group = self.plugin.identity(event)
         db = self.plugin.brain.db
         if not group:
@@ -90,7 +92,7 @@ class InjectionGuard:
             rows = db.execute("SELECT content FROM memories WHERE domain=? AND source_sender=? AND visibility='private' AND active=1 LIMIT 100", (domain, sender)).fetchall()
             for row in rows:
                 self.protect(event, row[0])
-        for item in list(getattr(request, 'contexts', None) or []):
+        for item in list(getattr(request, 'contexts', None) or []) + [{'content': text} for text in hint_texts(request)]:
             if not isinstance(item, dict):
                 continue
             text = str(item.get('content', ''))

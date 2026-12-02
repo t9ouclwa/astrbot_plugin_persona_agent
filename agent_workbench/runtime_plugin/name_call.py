@@ -1,4 +1,5 @@
 """Distinguish real mentions from ordinary name calls and internal wake markers."""
+from .request_context import set_hint, clear_hints
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import re
 NAMES = ('当前角色', '当前角色')
@@ -25,10 +26,11 @@ def info(event):
     return {'text': text, 'real_at': at, 'bare': bare, 'addressed': addressed}
 
 def inject(event, request):
+    clear_hints(request, 'name_call.inject')
     state = info(event)
-    request.system_prompt = (getattr(request, 'system_prompt', '') or '') + '\n' + RULE
+    set_hint(request, 'name_call.inject:policy0', '\n' + RULE)
     if state['addressed']:
-        request.system_prompt += '\n程序核验本轮称呼来源：' + ('用户真实@' if state['real_at'] else '普通文字称呼，没有用户真实@') + '；' + ('只有称呼，简短应声即可' if state['bare'] else '称呼之后已有正文，直接回答正文') + '。'
+        set_hint(request, 'name_call.inject:policy1', '\n程序核验本轮称呼来源：' + ('用户真实@' if state['real_at'] else '普通文字称呼，没有用户真实@') + '；' + ('只有称呼，简短应声即可' if state['bare'] else '称呼之后已有正文，直接回答正文') + '。')
 
 def guard(event, response):
     state = info(event)

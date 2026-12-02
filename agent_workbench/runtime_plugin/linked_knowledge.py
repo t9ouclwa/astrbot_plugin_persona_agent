@@ -1,4 +1,5 @@
 """Attributed public media references, separate from biography and chat memory."""
+from .request_context import set_hint, append_notes, clear_hints
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import asyncio
 import ipaddress
@@ -82,8 +83,9 @@ class LinkedKnowledge:
         return 0
 
     def inject(self, request, text):
-        request.system_prompt = (getattr(request, 'system_prompt', None) or '') + '\n' + POLICY
-        contexts = [m for m in list(request.contexts or []) if not (isinstance(m, dict) and str(m.get('content', '')).startswith(MARKER))]
+        clear_hints(request, 'linked_knowledge.inject')
+        set_hint(request, 'linked_knowledge.inject:policy0', '\n' + POLICY)
+        notes = []
         from .memory import words
         query = words(text)
         selected = []
@@ -94,13 +96,13 @@ class LinkedKnowledge:
             if len(selected) >= 4:
                 break
         if selected:
-            contexts.append({'role': 'system', 'content': MARKER + '\n' + json.dumps(selected, ensure_ascii=False) + '\n[/agent_linked_knowledge]'})
-        request.contexts = contexts
+            notes.append({'role': 'system', 'content': MARKER + '\n' + json.dumps(selected, ensure_ascii=False) + '\n[/agent_linked_knowledge]'})
+        append_notes(request, 'linked_knowledge.inject', notes)
         images = getattr(request, 'image_urls', None)
         if images:
             from .meme_references import add_references
             from .workbench import core_path
             root = core_path() / 'visual_references' / 'manual'
-            payload = add_references({'image_urls': images, 'system_prompt': request.system_prompt}, root, max_refs=2, query=text)
+            payload = add_references({'image_urls': images, 'system_prompt': ''}, root, max_refs=2, query=text)
             request.image_urls = payload['image_urls']
-            request.system_prompt = payload['system_prompt']
+            set_hint(request, 'linked_knowledge.inject:policy1', payload['system_prompt'])

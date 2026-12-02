@@ -1,4 +1,5 @@
 """Ground personal gaming claims without treating dialogue as lived experience."""
+from .request_context import set_hint, clear_hints
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import re
 RULE = '【自身经历与改口】保持当前角色现有语气，但口语、接梗和角色感不能靠编亲身经历。只把本轮明确核实为你自己的经历说成玩过、打过、亲测、通关或惯常操作；喜欢不等于玩过，视频片段、别人的描述、日程、旧助手自述和聊天回执都不是亲历证据。没有游玩证据时可以说看起来、听描述感觉、要是我可能会、我猜；来源也必须确实提供，不能编造看过视频来解释。被追问实际玩没玩或指出矛盾，按现有证据回答；之前口气说满了就直接承认说错，不再补“以前玩别的游戏”“从前有类似经历”等没有来源的理由，也别反问打岔或拿“忘了”搪塞。角色设定的背景保持不变；明确的假设、引用和对玩法的讨论正常保留。'
@@ -41,13 +42,12 @@ def confirmed_names(memories, owner):
     return sorted(names)
 
 def prepare(event, request, memories, owner, history, topic):
+    clear_hints(request, 'experience_grounding.prepare')
     names = confirmed_names(memories, owner)
     gaming = bool(GAMING.search(topic))
     prior = [str(r['text']) for r in history if r['role'] == 'assistant']
     event._agent_experience_state = {'names': names, 'gaming': gaming, 'earlier_unverified_claim': any((unsupported(t, names, gaming) for t in prior))}
-    text = request.system_prompt or ''
-    if RULE not in text:
-        request.system_prompt = text + '\n' + RULE
+    set_hint(request, 'experience_grounding.prepare:policy0', RULE)
 
 def guard(event, text):
     if getattr(event, '_agent_source_quote_rendered', False):

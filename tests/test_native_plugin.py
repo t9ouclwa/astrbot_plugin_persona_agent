@@ -1,6 +1,7 @@
 """Market install, native configuration and quota tests; no external endpoints."""
 import ast,asyncio,importlib.util,json,os,sys,tempfile,types,unittest,zipfile
 from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace as N
 from unittest.mock import patch
@@ -14,6 +15,159 @@ from scripts.package_plugin import package,generated
 
 class NativeForm(dict):
     def save_config(self):self.saves=getattr(self,'saves',0)+1
+
+
+class MarketContextTests(unittest.IsolatedAsyncioTestCase):
+    def test_install_archive_has_no_native_history_or_current_prompt_writers(self):
+        with tempfile.TemporaryDirectory() as folder:
+            archive=Path(folder)/'plugin.zip';package(archive)
+            with zipfile.ZipFile(archive) as bundle:
+                checked=0
+                for name in bundle.namelist():
+                    if not name.endswith('.py'):continue
+                    tree=ast.parse(bundle.read(name).decode());checked+=1
+                    for node in ast.walk(tree):
+                        targets=[]
+                        if isinstance(node,ast.Assign):targets=node.targets
+                        elif isinstance(node,(ast.AugAssign,ast.AnnAssign)):targets=[node.target]
+                        elif isinstance(node,ast.Delete):targets=node.targets
+                        for target in targets:
+                            for attr in ast.walk(target):
+                                if isinstance(attr,ast.Attribute) and isinstance(attr.value,ast.Name) and attr.value.id in {'request','req'}:
+                                    self.assertNotIn(attr.attr,{'contexts','prompt'},(name,node.lineno))
+                                    if attr.attr=='system_prompt':
+                                        self.assertTrue(name.endswith('/runtime_plugin/request_context.py'))
+                                        self.assertIsInstance(node.value,ast.BinOp)
+                        if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute):
+                            for attr in ast.walk(node.func.value):
+                                if isinstance(attr,ast.Attribute) and isinstance(attr.value,ast.Name) and attr.value.id in {'request','req'}:
+                                    if attr.attr=='contexts':self.assertNotIn(node.func.attr,{'append','extend','insert','pop','remove','clear','sort','reverse'},(name,node.lineno))
+                self.assertGreaterEqual(checked,138)
+
+    async def test_framework_serialization_excludes_temporary_hints_but_keeps_user_input(self):
+        from astrbot.api.provider import ProviderRequest
+        from astrbot.core.agent.message import bind_checkpoint_messages,dump_messages_with_checkpoints
+        from agent_workbench.runtime_plugin.request_context import set_hint
+        history=[{'role':'user','content':'旧问题'},{'role':'assistant','content':'旧回答'}];before=deepcopy(history)
+        req=ProviderRequest(prompt='本轮真实问题',system_prompt='稳定前缀',contexts=history)
+        set_hint(req,'fixture:memory','[agent_memory]合成记忆[/agent_memory]')
+        set_hint(req,'fixture:emotion','[agent_emotional_state]合成状态[/agent_emotional_state]')
+        current=await req.assemble_context()
+        provider_text=json.dumps(current,ensure_ascii=False)
+        self.assertIn('合成记忆',provider_text);self.assertIn('合成状态',provider_text)
+        stored=dump_messages_with_checkpoints(bind_checkpoint_messages([current]))
+        persisted=json.dumps(stored,ensure_ascii=False)
+        self.assertIn('本轮真实问题',persisted);self.assertNotIn('合成记忆',persisted);self.assertNotIn('合成状态',persisted)
+        self.assertEqual(req.system_prompt,'稳定前缀');self.assertEqual(req.prompt,'本轮真实问题')
+        self.assertIs(req.contexts,history);self.assertEqual(history,before)
+
+    def test_repeated_hints_are_scoped_and_do_not_remove_other_plugin_content(self):
+        from astrbot.core.agent.message import TextPart
+        from agent_workbench.runtime_plugin.request_context import set_hint,clear_hints
+        other=TextPart(text='另一个插件的内容')
+        req=N(extra_user_content_parts=[other],contexts=[],system_prompt='原前缀')
+        set_hint(req,'emotion.inject:state','第一次状态');set_hint(req,'emotion.inject:state','第二次状态')
+        set_hint(req,'memory.inject:fact','合成事实')
+        self.assertEqual([p.text for p in req.extra_user_content_parts],['另一个插件的内容','第二次状态','合成事实'])
+        self.assertTrue(all(p._no_save for p in req.extra_user_content_parts[1:]))
+        clear_hints(req,'emotion.inject')
+        self.assertIs(req.extra_user_content_parts[0],other)
+        self.assertEqual([p.text for p in req.extra_user_content_parts],['另一个插件的内容','合成事实'])
+
+    def test_owner_runtime_capabilities_are_in_temporary_parts(self):
+        from agent_workbench.runtime_plugin.owner_transparency import inject_owner_policy
+        from agent_workbench.runtime_plugin.request_context import hint_texts
+        event=N(get_sender_id=lambda:'101',get_group_id=lambda:'',is_private_chat=lambda:True,unified_msg_origin='fixture:FriendMessage:101',message_str='你是什么模型，能看图吗')
+        provider=N(get_model=lambda:'synthetic-model',provider_config={'modalities':['text','image']})
+        context=N(get_using_provider=lambda **kw:provider,agent_input_status=lambda e,r:{'synthetic_input':True})
+        req=N(system_prompt='固定人格',contexts=[])
+        self.assertTrue(inject_owner_policy(event,req,'101',context))
+        text='\n'.join(hint_texts(req));self.assertIn('synthetic-model',text);self.assertIn('synthetic_input',text)
+        self.assertEqual(req.system_prompt,'固定人格')
+        inject_owner_policy(event,req,'101',context)
+        self.assertEqual(len(req.extra_user_content_parts),1)
+
+    def test_budget_packing_preserves_stable_prefix_and_retained_protocol(self):
+        from agent_workbench.runtime_plugin.request_budget import RequestBudget
+        guard=RequestBudget(lambda event:False,Path('/tmp/persona-no-such-tokenizer.json'))
+        prefix='稳定规则\n[agent_campus_calendar]不重写这个原始块[/agent_campus_calendar]'
+        messages=[{'role':'system','content':prefix},{'role':'system','content':prefix},
+                  {'role':'user','content':'合成旧问题'},{'role':'assistant','content':'合成旧回复'},
+                  {'role':'user','content':'当前问题'},
+                  {'role':'assistant','content':None,'tool_calls':[{'id':'call-fixture','type':'function','function':{'name':'fixture','arguments':'{}'}}]},
+                  {'role':'tool','tool_call_id':'call-fixture','content':'合成工具结果'}]
+        before=deepcopy(messages)
+        result=guard.bound(messages,None,'private',limit=2000,query='当前问题')
+        self.assertEqual(result[:2],messages[:2]);self.assertEqual(result[-3:],messages[-3:]);self.assertEqual(messages,before)
+
+    async def test_request_hook_chain_keeps_original_history_and_provides_memory_emotion_and_quotes(self):
+        from agent_workbench.runtime_plugin.main import AgentWorkbench
+        from agent_workbench.runtime_plugin.request_context import hint_texts
+        import time
+        with tempfile.TemporaryDirectory() as folder,patch.dict(os.environ,{'AGENT_WORKBENCH_DATA':folder+'/workbench','AGENT_CORE_DATA':folder+'/core'}):
+            store=Store(folder+'/workbench');value=defaults();value['runtime']['enabled']=True
+            value['features'].update(memory=True,emotion=True,growth=True,bilibili=True,schedule=True)
+            value['connections'].update(owner_id='101',bot_id='202',group_ids=['303'],private_user_ids=['101'])
+            value['role']['name']='合成角色';store.commit(0,value)
+            async def forbidden(*args,**kwargs):raise AssertionError('real model/QQ/network forbidden')
+            context=N(persona_manager=N(get_persona_v3_by_id=lambda key:None),send_message=forbidden,platform_manager=N(get_insts=lambda:[]),get_using_provider=lambda **kw:None,get_provider_by_id=lambda key:None,llm_generate=forbidden)
+            plugin=AgentWorkbench(context,{})
+            try:
+                event=N(get_self_id=lambda:'202',get_sender_id=lambda:'101',get_sender_name=lambda:'合成用户',get_group_id=lambda:'303',is_private_chat=lambda:False,
+                        get_extra=lambda key,default=None:default,message_str='你刚提过的星云呢',unified_msg_origin='fixture:GroupMessage:303',
+                        message_obj=N(message_id='1001',timestamp=time.time(),message=[],sender=N(user_id='101',nickname='合成用户')),get_messages=lambda:[],is_at_or_wake_command=True)
+                domain,session,sender,group=plugin.identity(event)
+                plugin.brain.db.execute('INSERT INTO messages(domain,session,sender,group_id,role,name,message_id,text,created) VALUES(?,?,?,?,?,?,?,?,?)',
+                                        (domain,session,sender,group,'user','合成用户','1000','星云颜色很有意思',time.time()-20));plugin.brain.db.commit()
+                memory={'id':1,'visibility':'public','source_group':group,'kind':'fact','content':'星云颜色是合成测试话题','subject_type':'user','subject_id':sender,'field':'synthetic','created':time.time(),'updated':time.time()}
+                history=[{'role':'user','content':'历史原问题'},{'role':'assistant','content':'历史原回答'},
+                         {'role':'assistant','content':None,'tool_calls':[{'id':'old-call','type':'function','function':{'name':'fixture','arguments':'{}'}}]},
+                         {'role':'tool','tool_call_id':'old-call','content':'旧工具原结果'}]
+                before=deepcopy(history);request=N(prompt=event.message_str,system_prompt='AstrBot 原始固定前缀',contexts=history,image_urls=[],func_tool=None)
+                with patch.object(plugin,'allowed',return_value=True),patch.object(plugin.brain,'recall',return_value=[memory]):
+                    # Replace the appraisal with a pure local no-op; all request
+                    # hooks and injectors themselves remain the real code.
+                    async def no_appraisal(*args,**kwargs):return None
+                    with patch.object(plugin.emotions,'observe',new=no_appraisal):
+                        await plugin.compose_scene_persona(event,request)
+                        stable=request.system_prompt
+                        await plugin.informed_role_identity_request(event,request)
+                        await plugin.name_call_request(event,request)
+                        await plugin.inject(event,request)
+                        await plugin.enforce_chat_tools(event,request)
+                text='\n'.join(hint_texts(request))
+                for marker in ('[agent_memory]','[agent_emotional_state]','[agent_quote_candidates]','[agent_current_topic_window]'):
+                    self.assertIn(marker,text)
+                self.assertIn('星云颜色是合成测试话题',text)
+                self.assertIs(request.contexts,history);self.assertEqual(history,before)
+                self.assertEqual(request.prompt,event.message_str);self.assertEqual(request.system_prompt,stable)
+                self.assertTrue(all(part._no_save for part in request.extra_user_content_parts))
+                self.assertEqual(store.rows('SELECT id FROM budget_calls'),[])
+            finally:await plugin.terminate()
+
+    async def test_receipts_dispatch_and_group_tools_do_not_rewrite_old_assistant_or_tool_messages(self):
+        from agent_workbench.runtime_plugin.main import AgentWorkbench
+        from agent_workbench.runtime_plugin.request_context import hint_texts
+        import time
+        with tempfile.TemporaryDirectory() as folder,patch.dict(os.environ,{'AGENT_WORKBENCH_DATA':folder+'/workbench','AGENT_CORE_DATA':folder+'/core'}):
+            async def forbidden(*args,**kwargs):raise AssertionError('external call forbidden')
+            context=N(persona_manager=N(get_persona_v3_by_id=lambda key:None),send_message=forbidden,platform_manager=N(get_insts=lambda:[]),get_using_provider=lambda **kw:None,get_provider_by_id=lambda key:None)
+            plugin=AgentWorkbench(context,{})
+            try:
+                plugin.config.update(owner_id='101',private_user_ids=['101'],group_ids=['303'])
+                event=N(get_sender_id=lambda:'101',get_group_id=lambda:'',message_str='刚才发了吗',unified_msg_origin='fixture:FriendMessage:101')
+                plugin.brain.db.execute('INSERT INTO reply_deliveries VALUES(?,?,?,?,?,?,?)',('qq:202',event.unified_msg_origin,'9001','fixture','1000','真实已发内容',time.time()));plugin.brain.db.commit()
+                history=[{'role':'assistant','content':'历史生成草稿'},
+                         {'role':'assistant','content':None,'tool_calls':[{'id':'disabled','function':{'name':'send_message_to_user','arguments':'{}'}}]},
+                         {'role':'tool','tool_call_id':'disabled','content':'error: Tool send_message_to_user not found.'},
+                         {'role':'assistant','content':'[agent_group_observation]历史群资料'}]
+                before=deepcopy(history);request=N(system_prompt='稳定前缀',contexts=history)
+                plugin.reply_delivery.inject_receipts(request,'qq:202',event.unified_msg_origin)
+                plugin.message_control.status.inject(event,request);plugin.group_observer.prepare(event,request)
+                text='\n'.join(hint_texts(request))
+                self.assertIn('真实已发内容',text);self.assertIn('9001',text);self.assertIn('[agent_dispatch_status]',text)
+                self.assertEqual(request.system_prompt,'稳定前缀');self.assertEqual(history,before);self.assertIs(request.contexts,history)
+            finally:await plugin.terminate()
 
 
 class QuotaTests(unittest.TestCase):

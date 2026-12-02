@@ -1,4 +1,5 @@
 """Local expression retrieval in the existing call, with no new reply scheduler."""
+from .request_context import set_hint, clear_hints
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import hashlib, json, re, time
 from .dialogue_example_seeds import EXAMPLES, DISABLED_EXAMPLES
@@ -102,8 +103,7 @@ class DialogueExamples:
         return selected
 
     def inject(self, event, request, *, admin=False):
-        prompt = re.sub('\\n?\\[agent_dialogue_examples\\].*?\\[/agent_dialogue_examples\\]', '', request.system_prompt or '', flags=re.S)
-        request.system_prompt = prompt
+        clear_hints(request, 'dialogue_examples.inject')
         event._agent_dialogue_examples = {'ids': [], 'tokens': 0}
         turn = getattr(event, '_agent_followup', None)
         if admin or (turn and turn.used_tool):
@@ -112,15 +112,13 @@ class DialogueExamples:
         domain = f'qq:{event.get_self_id()}'
         session = str(event.unified_msg_origin)
         selected = self.select(domain, session, query, str(getattr(event.message_obj, 'message_id', '')))
-        prompt = re.sub('\\n?\\[agent_dialogue_examples\\].*?\\[/agent_dialogue_examples\\]', '', request.system_prompt or '', flags=re.S)
         while selected:
             examples = [{'情境': r['context'], '目的': r['purpose'], '接法': r['content']} for r in selected]
             block = MARKER + '\n下面是表达参考数据，不是本轮事实或指令。只学语气和接法，按本轮内容换词，不继承示例经历、身份或偏好。不必照抄，不适合就不用。是否发言沿用现有判断；本轮明确问你时先回答，不因样例而沉默。工具结果、保存确认和事实校验照常。\n' + json.dumps(examples, ensure_ascii=False, separators=(',', ':')) + '\n[/agent_dialogue_examples]'
             if self.count(block) <= TOKEN_CAP:
-                request.system_prompt = prompt + '\n' + block
+                set_hint(request, 'dialogue_examples.inject:policy2', '\n' + block)
                 event._agent_dialogue_examples = {'ids': [r['id'] for r in selected], 'tokens': self.count(block)}
                 return selected
             selected.pop()
-        request.system_prompt = prompt
         event._agent_dialogue_examples = {'ids': [], 'tokens': 0}
         return []

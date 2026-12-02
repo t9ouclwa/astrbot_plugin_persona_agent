@@ -1,4 +1,5 @@
 """One optional, grounded video topic in ordinary owner chat. No sends or model calls."""
+from .request_context import set_hint, clear_hints
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 from contextlib import closing
 from datetime import datetime
@@ -66,7 +67,7 @@ class BilibiliTopics:
                         db.execute('UPDATE bilibili_chat_topics SET state=? WHERE id=?', ('unknown' if uncertain else 'not_used', row['id']))
 
     def inject(self, event, request, query, mood, *, proactive=False, now=None):
-        request.contexts = [m for m in list(request.contexts or []) if not (isinstance(m, dict) and str(m.get('content', '')).startswith(MARKER))]
+        clear_hints(request, 'bilibili_topics.inject')
         p = self.plugin
         session = str(event.unified_msg_origin)
         owner = str(p.config.get('owner_id', ''))
@@ -85,7 +86,7 @@ class BilibiliTopics:
                 return False
             cached = getattr(event, '_agent_bilibili_topic_offer', None)
             if cached and cached['session'] == session and (0 <= at - cached['at'] <= 600):
-                request.contexts.append({'role': 'user', 'content': cached['content']})
+                set_hint(request, 'bilibili_topics.inject:note1', cached['content'])
                 return True
             last = db.execute('SELECT max(offered) FROM bilibili_chat_topics WHERE session=?', (session,)).fetchone()[0]
             if last is not None and at - last < 3600:
@@ -130,5 +131,5 @@ class BilibiliTopics:
             with db:
                 db.execute('INSERT OR IGNORE INTO bilibili_chat_topics(id,session,attempt_id,bvid,material,offered) VALUES(?,?,?,?,?,?)', (ident, session, attempt, item['bvid'], json.dumps(item, ensure_ascii=False), at))
             event._agent_bilibili_topic_offer = {'session': session, 'at': at, 'content': content}
-            request.contexts.append({'role': 'user', 'content': content})
+            set_hint(request, 'bilibili_topics.inject:note0', content)
             return True

@@ -1,4 +1,5 @@
 """Bounded recall of the character's actual public Bilibili reading records."""
+from .request_context import set_hint, clear_hints
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 from datetime import datetime
 import json
@@ -214,8 +215,8 @@ def runtime(path, now=None):
     return result
 
 def inject(request, path, query, context='', now=None):
-    prompt = getattr(request, 'system_prompt', None) or ''
-    prompt = re.sub('\\n?\\[agent_bilibili_experiences\\].*?\\[/agent_bilibili_experiences\\]', '', prompt, flags=re.S)
+    clear_hints(request, 'bilibili_recall.inject')
+    prompt = ''
     data = snapshot(path, query, context, now)
     activity = bool(ACTIVITY.search(query))
     if BILI.search(query) or RECALL.search(query) or re.search('搜了什么|搜啥|查了什么|查啥|刚搜|刚查|最近搜|最近查', query) or (BILI.search(context) and (ACTION.search(query) or FOLLOWUP.search(query))) or activity:
@@ -234,7 +235,7 @@ def inject(request, path, query, context='', now=None):
         data['current_capability'] = state
     if data:
         prompt += '\n' + MARKER + '\n' + POLICY + '\n' + json.dumps(data, ensure_ascii=False) + '\n[/agent_bilibili_experiences]'
-    request.system_prompt = prompt
+    set_hint(request, 'bilibili_recall.inject:policy0', prompt)
     return data
 
 def guard_capability(event, text, owner):

@@ -3,6 +3,7 @@
 Native memories/growth remain authoritative. New tables contain only bounded
 observations, question state and audit events, never another persona/transcript.
 """
+from ..request_context import set_hint, clear_hints
 from ..runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 from datetime import datetime
 import hashlib
@@ -394,6 +395,7 @@ class SelfDevelopment:
             self.ensure_question(domain, row['topic'], next_angle)
 
     def inject(self, request, domain, query):
+        clear_hints(request, 'development.inject')
         cached = getattr(request, '_agent_development_snapshot', None)
         if not isinstance(cached, dict) or cached.get('key') != (domain, query):
             self.refresh()
@@ -415,9 +417,8 @@ class SelfDevelopment:
             note = MARKER + '\n' + policy + '\n' + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + '\n[/agent_current_self]' if any(data.values()) else ''
             request._agent_development_snapshot = {'key': (domain, query), 'note': note}
             cached = request._agent_development_snapshot
-        request.contexts = [m for m in list(request.contexts or []) if not (isinstance(m, dict) and str(m.get('content', '')).startswith(MARKER))]
         if cached['note']:
-            request.contexts.append({'role': 'user', 'content': cached['note']})
+            set_hint(request, 'development.inject:note0', cached['note'])
 
     def interested_topics(self):
         return {r['topic'] for r in read_interests(self.db, self.domain(), self.clock()) if r['stage'] in {'curious', 'engaged', 'stable'}}

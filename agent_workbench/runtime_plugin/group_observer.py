@@ -1,4 +1,5 @@
 """Private, membership-gated read-only access to recent approved group chats."""
+from .request_context import clear_hints, set_hint
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import asyncio
 import json
@@ -30,14 +31,9 @@ class GroupObserver:
 
     def prepare(self, event, request):
         event._agent_group_read_state = {'lists': 0, 'reads': 0}
-        contexts = []
-        for m in list(request.contexts or []):
-            if isinstance(m, dict) and MARKER in str(m.get('content', '')):
-                m = {**m, 'content': '以前的群聊查看结果本轮不再提供，如需使用请重新调用read_group_context核实当前权限与近况'}
-            contexts.append(m)
-        request.contexts = contexts
+        clear_hints(request, 'group_observer.prepare')
         if self.allowed(event):
-            request.system_prompt = (getattr(request, 'system_prompt', None) or '') + '\n' + POLICY
+            set_hint(request, 'group_observer.prepare:policy', POLICY + '\n历史群查看结果只代表当时内容；本轮需使用时重新核验当前成员权限和近况。')
 
     async def member(self, event, group):
         if group not in self.groups() or not self.allowed(event):

@@ -1,4 +1,5 @@
 """Shared fictional self-descriptions, separate from people's private memories."""
+from .request_context import set_hint, append_notes, clear_hints
 from .runtime_config import model_name, calendar_zone, budget_zone, price_tokens, reservation_cost, model_host, provider_ready, enabled, live, setting, persona_text
 import json
 import re
@@ -204,6 +205,7 @@ class CharacterJournal:
         return [{'field': r['field'], 'text': r['content'], 'recorded': self._record_date(r['created']), 'evidence': r['authority']} for r in rows if r['field'] not in PROFILE_FIELDS and (not unsafe_memory(r['field'], r['content']))][:10]
 
     def inject(self, request, domain, query):
+        clear_hints(request, 'character_journal.inject')
         notes = self.recall(domain, query)
         profile = self.profile(domain)
         recent = self.recent_state(domain)
@@ -211,11 +213,10 @@ class CharacterJournal:
         history = self.historical_profile(domain, query)
         policy = '固定角色资料只用于基本身份。学校、专业、年级等沿用当前资料；家乡与学校城市分开。兴趣、游戏水平和具体计划会变化。过去的自述和旧设定只证明当时记录过什么，不能直接当作当前兴趣、分数或计划。当前问题优先看近期明确证据；没有依据时可说不确定，不补编喜欢的东西、游玩经历、成绩或上次游玩时间。允许根据新经历和交流形成或改变兴趣，不凭日历涨分。课程只按共享课表，明确约定按时间和状态理解，过期不等于完成。不把他人经历当成当前角色的，也不把当前角色的学校、年级或爱好套到群友身上。保留私聊与群来源的保密边界，不把角色自述当作实际账号操作或现实身份。'
         if '[agent_character_policy]' not in (getattr(request, 'system_prompt', None) or ''):
-            request.system_prompt = (getattr(request, 'system_prompt', None) or '') + '\n[agent_character_policy]\n' + policy + '\n[/agent_character_policy]'
+            set_hint(request, 'character_journal.inject:policy0', '\n[agent_character_policy]\n' + policy + '\n[/agent_character_policy]')
         if not notes and (not profile) and (not recent) and (not history) and (not game_facts):
             return
         note = '[agent_character_continuity]\n公开自述及旧设定带记录日期和证据类型，只按相关历史使用。近期状态按 seconds_ago 理解，过期不当成刚发生。\n' + json.dumps({'fixed_character_profile': profile, 'public_self_descriptions': notes, 'historical_profile': history, 'recent_self_state': recent, 'game_continuity': game_facts}, ensure_ascii=False) + '\n[/agent_character_continuity]'
-        contexts = list(request.contexts or [])
-        contexts = [m for m in contexts if not (isinstance(m, dict) and isinstance(m.get('content'), str) and m['content'].startswith('[agent_character_continuity]'))]
-        contexts.append({'role': 'user', 'content': note})
-        request.contexts = contexts
+        notes = []
+        notes.append({'role': 'user', 'content': note})
+        append_notes(request, 'character_journal.inject', notes)
