@@ -11,3 +11,21 @@
 .series-0{--series-color:#6b8a5b}.series-1{--series-color:#a5885b}.series-2{--series-color:#669590}.series-3{--series-color:#b8847e}.series-4{--series-color:#8a86a2}
 
 .diary-text{white-space:pre-wrap;font-size:14px;line-height:1.9}.diary-text p{overflow-wrap:anywhere}
+
+/* Grouped records use the console's existing card, line and accent tokens. */
+.growth-modules{align-items:start}.growth-modules>div{min-width:0}.growth-modules .card{height:auto}
+.record-category,.topic-group{border:1px solid var(--line);border-radius:12px;margin:0 0 12px;overflow:hidden;min-width:0}
+.record-category>summary,.topic-group>summary{display:flex;align-items:center;gap:10px;padding:13px 14px;list-style:none}
+.record-category>summary::-webkit-details-marker,.topic-group>summary::-webkit-details-marker{display:none}
+.record-category>summary::before,.topic-group>summary::before{content:'›';font-size:20px;line-height:1;flex:0 0 10px;color:var(--green)}
+.record-category[open]>summary::before,.topic-group[open]>summary::before{transform:rotate(90deg)}
+.record-category>summary>span,.topic-group>summary>span{min-width:0;flex:1;overflow-wrap:anywhere}
+.record-category>summary>small,.topic-group>summary>small{font-size:11px;color:var(--muted);font-weight:400;flex-shrink:0}
+.record-category[open]>summary,.topic-group[open]>summary{border-bottom:1px solid var(--line)}
+.category-body,.topic-body{padding:14px;min-width:0}.category-body>:last-child,.topic-body>:last-child{margin-bottom:0}
+.topic-body .record-body{padding:12px 0}.discovery-gallery{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.discovery-card{border:1px solid var(--line);border-radius:12px;padding:12px;overflow-wrap:anywhere;min-width:0}
+.discovery-card img{width:100%;height:180px;object-fit:contain;border-radius:8px;background:var(--bg)}.discovery-card h3{font-size:14px;margin:12px 0 8px}
+.archive-index{list-style:none;margin:0;padding:0}.archive-index li{display:flex;align-items:baseline;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.archive-index a{flex:1;min-width:0;overflow-wrap:anywhere}.archive-index small{font-size:11px;color:var(--muted);white-space:nowrap}
+@media(max-width:760px){.growth-modules{grid-template-columns:minmax(0,1fr)}.category-body,.topic-body{padding:11px}.record-category>summary,.topic-group>summary{padding:12px}}

@@ -241,7 +241,8 @@ class Controller:
             items=[]
             for row in db.execute('SELECT * FROM bilibili_experiences ORDER BY created DESC LIMIT 200'):
                 item=dict(row);evidence=json.loads(item.pop('evidence'))
-                item.update(liked=evidence.get('liked',False),particularly_liked=evidence.get('particularly_liked',False),montage_count=evidence.get('montage_count',0),subtitle_count=len(evidence.get('subtitles',[])))
+                item.update(liked=evidence.get('liked'),particularly_liked=evidence.get('particularly_liked'),liked_observed='liked' in evidence,particularly_liked_observed='particularly_liked' in evidence,
+                            category=evidence.get('category',''),content_kind=evidence.get('content_kind',''),montage_count=evidence.get('montage_count',0),subtitle_count=len(evidence.get('subtitles',[])))
                 items.append(item)
                 if item['state']=='reviewed':self.bridge.event('video:'+item['bvid'],'bilibili',item['title'],item['reflection'],'https://www.bilibili.com/video/'+item['bvid'],item['created'])
             status=bilibili_task.status(db)

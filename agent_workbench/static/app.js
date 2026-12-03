@@ -1,4 +1,5 @@
 import {installStudio,splitWords} from './studio.mjs';
+import {interestTopics,growthTopics,imageTopics,researchTopics,videoGroups,fold} from './record-view.mjs';
 'use strict';
 const $ = (q, root = document) => root.querySelector(q);
 const $$ = (q, root = document) => [...root.querySelectorAll(q)];
@@ -83,7 +84,7 @@ const renderers={
   async memories() {
     const [memories,interests]=await Promise.all([api('/api/memories'),api('/api/interests')]);
     const memoryRows=memories.items.map(r=>`<details class="record"><summary>${h(r.content.slice(0,64))}${r.content.length>64?'…':''}</summary><div class="record-body"><div class="record-meta">${h(r.subject)} · ${h(date(r.updated))}</div><p>${h(r.content)}</p><p>来源：${h(r.source)}</p></div></details>`).join('');
-    const interestRows=interests.items.map(r=>`<details class="record"><summary>${h(r.topic)}</summary><div class="record-body"><div class="record-meta">${h(date(r.updated))}</div><p>${h(r.reason)}</p><p>来源：${h(r.source)}</p></div></details>`).join('');
+    const interestRows=interestTopics(interests.topics||[]);
     return `<div class="grid equal">${card('保留的记忆',memoryRows||empty('还没有实际记录的记忆。'),`<span class="count">${memories.items.length} 条</span>`)}${card('正在形成的兴趣',interestRows||empty('还没有实际产生的兴趣。'),`<span class="count">${interests.items.length} 条</span>`)}</div>`;
   },
   async events() {
@@ -123,11 +124,13 @@ renderers.schedule=async()=>{
 };
 renderers.growth=async()=>{
  const d=await api('/api/core/growth'),dev=d.development||{},cognition=d.cognition||{},milestones=d.milestones||{};
- const views=records(dev.views||[],r=>r.topic,r=>`<p>${h(r.text)}</p><p>${h(r.state)}</p>${safeLink(r.source)}`);
- const questions=records(dev.questions||[],r=>r.question||r.topic,r=>`<p>${h(r.reason)}</p><p>状态：${h(r.state)}</p><p class="record-meta">${h(date(r.updated))}</p>`);
+ const view=d.record_view||{};
+ const represented=new Set((view.topics||[]).flatMap(group=>(group.questions||[]).map(row=>row.id)));
+ const questions=(dev.questions||[]).filter(row=>row.state==='open'&&!represented.has(row.id));
+ const otherQuestions=questions.length?fold('其他待解问题',records(questions,r=>r.question||r.topic,r=>`<p>${h(r.reason)}</p><p class="record-meta">${h(date(r.updated))}</p>`),`${questions.length} 条`):'';
  const revisions=records(cognition.items||[],r=>r.topic||r.content?.slice(0,50)||'认知记录',r=>`<p>${h(r.content)}</p><p>${h(r.reason||'')}</p><p>确定程度：${h(r.certainty)} · ${h(r.state)}</p><p class="record-meta">${h(date(r.occurred))}</p>`);
  const events=records(milestones.events||[],r=>r.topic||r.content||'成长节点',r=>`<p>${h(r.content)}</p><p>${h(r.quote||'')}</p><p class="record-meta">${h(date(r.at))} · ${r.valid?'依据仍有效':'依据已变更'}</p>`);
- return `<div class="grid equal">${card('正在形成的看法',views||empty('没有有依据的看法。'))}${card('还想弄清的问题',questions||empty('没有待追查的问题。'))}</div><div class="grid equal spaced">${card('认知与修正',revisions||empty('还没有形成或修正的认知。'))}${card('成长节点',events||empty('还没有实际节点。'))}</div>`;
+ return `<div class="grid equal growth-modules"><div data-growth-module="interests">${card('兴趣与了解',`<div class="card-body">${growthTopics(view)}${otherQuestions}</div>`)}</div><div data-growth-module="images">${card('收藏图片',`<div class="card-body">${imageTopics(view,{bridge:!!bridge})}</div>`)}</div><div data-growth-module="cognition">${card('认知与修正',`<div class="card-body">${revisions?fold('查看认知记录',revisions,`${cognition.items.length} 条`):empty('还没有形成或修正的认知。')}</div>`)}</div><div data-growth-module="milestones">${card('成长节点',`<div class="card-body">${events?fold('查看成长节点',events,`${milestones.events.length} 条`):empty('还没有实际节点。')}</div>`)}</div></div>`;
 };
 renderers.bilibili=async()=>{
  const [d,research]=await Promise.all([api('/api/core/bilibili'),api('/api/core/research')]);
@@ -137,8 +140,9 @@ renderers.bilibili=async()=>{
  const phases={idle:'空闲',feed:'获取候选',reading:'读取片段',reflecting:'理解与记录',budget_or_pause:'额度不足或已暂停',complete:'已完成'};
  const status=`<div class="card-body"><div class="rule-line"><span>浏览阶段</span><span>${h(phases[s.phase]||s.phase||'尚未开始')}</span></div><div class="rule-line"><span>运行模式</span><span>${get('runtime.mode')==='mock'?'模拟':'正式'}</span></div><div class="rule-line"><span>自主浏览</span><span>${s.scheduled_enabled?'已允许':'未启用'}</span></div><div class="rule-line"><span>评论与点赞</span><span>${get('features.comments')?'评论开启':'评论关闭'} · ${get('features.likes')?'点赞开启':'点赞关闭'}</span></div><p class="small muted">费用见首页共用账本；未知用量保留预留费用。</p>${snapshotNote(d)}<button class="button secondary" data-action="bili-login" ${get('runtime.mode')!=='live'||!get('features.bilibili')?'disabled':''}>扫码登录自己的 B站</button><p class="small muted">仅正式模式且 B站功能开启时可扫码。账号只在本机确认保存。</p></div>`;
  const statistics=`<div class="card-body"><div class="mini-stats">${metrics.map(([name,value])=>`<div><strong>${value}</strong><small>${name}</small></div>`).join('')}</div>${['category','content_kind','ips','keywords'].map((k,i)=>`<div class="stat-group"><span>${['分区','内容种类','作品 / IP','关键词'][i]}</span><p>${(stats[k]||[]).slice(0,8).map(r=>`<span class="tag">${h(r.name)} · ${r.count}</span>`).join('')||'暂无记录'}</p></div>`).join('')}</div>`;
- const videos=items.map(r=>`<details class="record video-record" data-video="${h(r.bvid)}"><summary>${h(r.title)}</summary><div class="record-body video-detail">${empty('正在读取视频依据…')}</div></details>`).join('');
- const investigations=records(research.items||[],r=>r.topic,r=>`<div class="record-meta">${h(date(r.started))} · ${h(r.state)}</div><p>查了什么：${h(r.query)}</p><p>为什么查：${h(r.reason)}</p><p>${h(r.reflection||r.error||'尚未形成感想')}</p>`);
+ const renderVideo=r=>`<details class="record video-record" data-video="${h(r.bvid)}"><summary>${h(r.title)}</summary><div class="record-body video-detail">${empty('正在读取视频依据…')}</div></details>`;
+ const videos=videoGroups(data.record_view,items,renderVideo);
+ const investigations=researchTopics(research);
  return `<div class="grid equal">${card('浏览状态',status)}${card('视频统计',statistics)}</div><div class="grid equal spaced">${card('刷到什么',videos||empty('没有实际视频记录。'),`<span class="count">${items.length} 条</span>`)}${card('看完又查了什么',investigations||empty('还没有实际追查的主题。'))}</div>`;
 };
 async function loadVideo(el) {
@@ -151,6 +155,14 @@ async function loadVideo(el) {
  el.dataset.loaded='1';
 }
 $('#content').addEventListener('toggle',event=>{const el=event.target;if(el.matches?.('.video-record')&&el.open)loadVideo(el).catch(error=>toast(error.message));},true);
+$('#content').addEventListener('toggle',event=>{
+ const el=event.target;
+ if(!bridge||!el.open||!el.matches?.('.gallery-topic'))return;
+ for(const img of $$('img[data-gallery]',el)){
+  const path=img.dataset.gallery;if(!path)continue;delete img.dataset.gallery;
+  api(path).then(data=>img.src=data.image_data).catch(()=>{img.alt='图片缓存不可用';});
+ }
+},true);
 $('#content').addEventListener('click',async event=>{
  const action=event.target.closest('[data-action]')?.dataset.action;
  try{

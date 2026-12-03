@@ -2,7 +2,7 @@ name: astrbot_plugin_persona_agent
 display_name: Persona Agent · QQ聊天与B站记忆
 short_desc: 自定义人格的QQ聊天Agent：刷B站、长期记忆、兴趣发展，费用与token可控
 desc: QQ私聊与群聊、B站浏览、长期记忆与兴趣发展一体化Agent。支持自定义人格、口癖、模拟情绪、日程和网页搜索；带无JSON配置向导，费用与token上限独立控制。默认模拟、暂停，功能关闭，不内置角色、账号或记忆。
-version: 0.4.2
+version: 0.4.3
 author: t9ouclwa
 repo: https://github.com/t9ouclwa/astrbot_plugin_persona_agent
 astrbot_version: ">=4.29.4,<4.30"

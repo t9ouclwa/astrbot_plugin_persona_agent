@@ -10,6 +10,7 @@ import mimetypes
 import os
 from pathlib import Path
 import secrets
+import sqlite3
 import threading
 import time
 from urllib.parse import urlsplit, parse_qs
@@ -129,7 +130,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.boundary():
             return
         path = urlsplit(self.path).path
-        if path in {"/", "/app.js", "/style.css", "/studio.mjs", "/studio.css"}:
+        if path in {"/", "/app.js", "/style.css", "/studio.mjs", "/studio.css", "/record-view.mjs"}:
             file = STATIC / ("index.html" if path == "/" else path[1:])
             return self.send(200, file.read_bytes(), (mimetypes.guess_type(file)[0] or "application/octet-stream") + "; charset=utf-8")
         token, session = self.server.auth.session(self.headers.get("Cookie"))
@@ -140,7 +141,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/session": lambda: {"csrf": session["csrf"], "features": FEATURES, "scopes": SCOPES},
             "/api/config": store.snapshot, "/api/overview": store.overview,
             "/api/memories": lambda: {"items": store.memories()},
-            "/api/interests": lambda: {"items": store.interests()},
+            "/api/interests": lambda: core.interests(),
             "/api/events": lambda: {"items": store.events(parse_qs(urlsplit(self.path).query).get("kind", [""])[0])},
             "/api/audit": lambda: {"items": store.audit()},
             "/api/providers": lambda: store.core_view('providers').get('data') or {'items':[], 'local_only':True},
@@ -153,13 +154,16 @@ class Handler(BaseHTTPRequestHandler):
             '/api/core/schedule':lambda:store.core_view('schedule'),
             '/api/core/diary':lambda:core.day(params.get('day',[time.strftime('%Y-%m-%d')])[0]),
             '/api/core/growth':core.growth,
-            '/api/core/bilibili':lambda:store.core_view('bilibili'),
+            '/api/core/bilibili':core.bilibili,
             '/api/core/research':core.research,
             '/api/core/video':lambda:core.video(params.get('bvid',[''])[0]),
         })
         if path=='/api/core/montage':
             try:return self.send(200,core.montage(params.get('bvid',[''])[0],params.get('index',[''])[0]),'image/jpeg')
             except (ValueError,FileNotFoundError):return self.send(404,{'error':'拼图缓存不存在或已过期'})
+        if path=='/api/core/gallery':
+            try:return self.send(200,core.gallery(params.get('id',[''])[0]),'image/png')
+            except (ValueError,FileNotFoundError,sqlite3.Error,OSError):return self.send(404,{'error':'收藏图片不存在或已停用'})
         if path not in routes:
             return self.send(404, {"error": "接口不存在"})
         try:

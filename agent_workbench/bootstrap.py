@@ -14,7 +14,7 @@ def install(root,port=6205,container=False):
     root.mkdir(parents=True,exist_ok=True,mode=0o700)
     if any(root.iterdir()) and not (root/MARKER).is_file():
         raise ValueError('目标目录不是本项目创建的独立实例，拒绝覆盖；请选择一个新的空目录')
-    (root/MARKER).write_text(json.dumps({'project':'agent-workbench','version':'0.4.2'}))
+    (root/MARKER).write_text(json.dumps({'project':'agent-workbench','version':'0.4.3'}))
     (root/'.astrbot').touch()
     plugins=root/'data/plugins';plugins.mkdir(parents=True,exist_ok=True)
     destination=plugins/PLUGIN;stage=plugins/('.workbench-stage-'+uuid.uuid4().hex)
@@ -43,7 +43,7 @@ def install(root,port=6205,container=False):
         config['dashboard']['port']=port
         config_file.write_text(json.dumps(config,ensure_ascii=False,indent=2))
         config_file.chmod(0o600)
-    return {'root':str(root),'plugin':str(destination),'version':'0.4.2'}
+    return {'root':str(root),'plugin':str(destination),'version':'0.4.3'}
 
 
 def main():

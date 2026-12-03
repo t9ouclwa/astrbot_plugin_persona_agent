@@ -32,8 +32,8 @@ class NativeConsole:
             result=[]
             def send(status,data,content_type='application/json; charset=utf-8',cookie=None):
                 if isinstance(data,bytes):
-                    if content_type!='image/jpeg':raise ValueError('仅允许读取视频拼图')
-                    data={'image_data':'data:image/jpeg;base64,'+base64.b64encode(data).decode()}
+                    if content_type not in {'image/jpeg','image/png'}:raise ValueError('仅允许读取本机缓存图片')
+                    data={'image_data':'data:'+content_type+';base64,'+base64.b64encode(data).decode()}
                 result.append((status,data))
             handler.send=send
             if method=='GET':handler.do_GET()

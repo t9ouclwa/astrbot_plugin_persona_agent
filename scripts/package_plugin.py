@@ -17,7 +17,7 @@ def generated(root=ROOT):
         'views/console/index.html':html.encode(),
         'views/console/app.js':(root/'agent_workbench/static/app.js').read_bytes(),
         'views/console/style.css':(root/'agent_workbench/static/style.css').read_bytes()}
-    for name in ('studio.mjs','studio.css'):generated['views/console/'+name]=(root/'agent_workbench/static'/name).read_bytes()
+    for name in ('studio.mjs','studio.css','record-view.mjs'):generated['views/console/'+name]=(root/'agent_workbench/static'/name).read_bytes()
     return generated
 
 
